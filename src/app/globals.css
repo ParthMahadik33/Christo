@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  background-color: #f3cdb8;
+}
+
+.next-cta-button:focus-visible {
+  outline: 2px solid #3a1e2c;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgba(255, 248, 240, 0.65);
+}
+
+.next-cta-button:active {
+  box-shadow: 0 4px 18px rgba(255, 214, 150, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-cta-button {
+    transition: none;
+  }
+}
