@@ -62,6 +62,7 @@ export function CanExperiencePage({
 
   const experienceRootRef = useRef<HTMLDivElement>(null);
   const studioBgRef = useRef<HTMLDivElement>(null);
+  const goldenVeilRef = useRef<HTMLDivElement>(null);
   const minLoaderStartRef = useRef<number>(0);
 
   useEffect(() => {
@@ -216,6 +217,9 @@ export function CanExperiencePage({
     if (studioBgRef.current) {
       studioBgRef.current.style.opacity = "1";
     }
+    if (goldenVeilRef.current) {
+      goldenVeilRef.current.style.opacity = "0";
+    }
     canStateStore.restartExperience();
   }, []);
 
@@ -258,12 +262,13 @@ export function CanExperiencePage({
         />
       </div>
 
-      {/* Unified Real-Time 3D Stage: Red Bull Can -> 5-Shot Metallic Tunnel -> Existing Sunflower Universe */}
+      {/* Unified Real-Time 3D Stage: Red Bull Can -> Cosmic Galaxy Journey -> Existing Sunflower Universe */}
       {webglAvailable === true && assetsReady && (
         <UnifiedJourneyCanvas
           phase={snapshot.phase}
           reducedMotion={reducedMotion}
           studioBgRef={studioBgRef}
+          goldenVeilRef={goldenVeilRef}
           experienceRootRef={experienceRootRef}
           onPullTabInteract={handlePullTab}
           onTabHoverChange={setTabHovered}
@@ -273,6 +278,17 @@ export function CanExperiencePage({
           onWebGLFailure={handleWebGLFailure}
         />
       )}
+
+      {/* Luminous warm golden sunlight bloom bridging the galactic core smoothly into the dawn Sunflower Universe (never black!) */}
+      <div
+        ref={goldenVeilRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-25 opacity-0"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 48%, #fff8e2 0%, #ffe299 42%, #f9c67c 78%, #f3be84 100%)",
+        }}
+      />
 
       {/* Non-WebGL graceful fallback */}
       {webglAvailable === false && (

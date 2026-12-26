@@ -1,35 +1,36 @@
 export const JOURNEY_CONFIG = {
-  /** Exact shot durations (seconds) for the continuous 5-shot can-to-sunflower journey */
+  /** Exact shot durations (seconds) for the continuous cosmic galaxy-to-sunflower journey */
   durations: {
-    /** Pull-tab mechanical opening completes FIRST before Shot 01 triggers */
+    /** Pull-tab mechanical opening completes FIRST before galaxy entry begins */
     canMechanicalOpen: 2.1,
-    /** Shot 01: Camera aligns with & enters the actual opened teardrop aperture */
-    shot01EnterCan: 1.5,
-    /** Shot 02: Surreal silver & cobalt-blue metallic tunnel entry */
-    shot02MetallicTunnel: 1.5,
-    /** Shot 03: Accelerated universe travel + silver-blue -> sunflower-gold transformation */
-    shot03UniverseTravel: 2.0,
-    /** Shot 04: Circular golden portal reveal + 3D sunflower-gold particle burst */
-    shot04PortalReveal: 1.5,
-    /** Shot 05: Physical exit from tunnel decelerating into existing Sunflower Universe */
-    shot05EnterSunflowers: 1.5,
+    /** Stage 1: Camera aligns with & crosses through the actual opened teardrop aperture */
+    enterAperture: 1.5,
+    /** Stage 2: Deep space expansion & flying toward/through the massive spiral galaxy */
+    spiralGalaxyFlight: 3.1,
+    /** Stage 3: Approaching radiant golden galactic core; cosmic dust turns sunflower-gold */
+    goldenCoreApproach: 2.1,
+    /** Stage 4: Passing through golden light with sweeping petals into existing Sunflower Universe */
+    sunflowerRevealEntry: 2.1,
   },
 
   /**
-   * Spatial alignment of the procedural metallic tunnel:
-   * Terminates directly behind the existing Sunflower Universe entry camera ([0, 1.98, 6.45])
-   * along the exact -Z sightline so the camera physically flies out of the tunnel into the field.
+   * Spatial layout of the 3D Galaxy Universe aligned along the -Z entry axis
+   * leading directly into the existing Sunflower Universe at [0, 1.98, 6.45].
    */
-  tunnel: {
+  galaxy: {
     centerY: 1.98,
-    radius: 4.35,
-    zStart: 54.0,
-    zExit: 8.35,
-    archCount: 22,
-    particleCountHigh: 320,
-    particleCountBalanced: 180,
-    exitBurstCount: 140,
-    streakCount: 36,
+    entryZ: 118.0,
+    galaxyCenterZ: 24.0,
+    sunCoreZ: 14.0,
+    spiralStarCountHigh: 5200,
+    spiralStarCountBalanced: 2400,
+    fieldStarCountHigh: 2600,
+    fieldStarCountBalanced: 1200,
+    dustCountHigh: 540,
+    dustCountBalanced: 260,
+    nebulaCloudCountHigh: 26,
+    nebulaCloudCountBalanced: 14,
+    transitionPetalCount: 16,
   },
 
   /**

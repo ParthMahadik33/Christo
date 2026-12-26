@@ -20,9 +20,10 @@ import {
   type RedBullCanRefs,
 } from "@/canExperience/components/RedBullCan";
 import {
-  MetallicTunnel,
-  type TunnelAnimState,
-} from "@/journey/components/MetallicTunnel";
+  GalaxyUniverse,
+  type GalaxyAnimState,
+} from "@/journey/components/GalaxyUniverse";
+import { TransitionPetals } from "@/journey/components/TransitionPetals";
 import {
   SunflowerUniverseLayer,
   type SunflowerLayerControl,
@@ -32,6 +33,7 @@ export interface UnifiedJourneyCanvasProps {
   phase: CanExperiencePhase;
   reducedMotion: boolean;
   studioBgRef: React.RefObject<HTMLDivElement | null>;
+  goldenVeilRef: React.RefObject<HTMLDivElement | null>;
   experienceRootRef: React.RefObject<HTMLDivElement | null>;
   onPullTabInteract: () => void;
   onTabHoverChange?: (hovered: boolean) => void;
@@ -47,6 +49,7 @@ interface UnifiedInnerProps {
   tier: QualityTier;
   condensationCount: number;
   studioBgRef: React.RefObject<HTMLDivElement | null>;
+  goldenVeilRef: React.RefObject<HTMLDivElement | null>;
   experienceRootRef: React.RefObject<HTMLDivElement | null>;
   onPullTabInteract: () => void;
   onTabHoverChange?: (hovered: boolean) => void;
@@ -142,6 +145,7 @@ function UnifiedInner({
   tier,
   condensationCount,
   studioBgRef,
+  goldenVeilRef,
   experienceRootRef,
   onPullTabInteract,
   onTabHoverChange,
@@ -169,16 +173,16 @@ function UnifiedInner({
   const studioRimRef = useRef<THREE.DirectionalLight>(null);
   const studioTopRef = useRef<THREE.PointLight>(null);
 
-  // Tunnel & Sunflower universe shared animated control refs (zero per-frame React setState!)
-  const tunnelStateRef = useRef<TunnelAnimState>({
+  // Galaxy, sweeping petals, and existing Sunflower Universe animated control refs
+  const galaxyStateRef = useRef<GalaxyAnimState>({
     visible: false,
     warmth: 0,
-    portalGlow: 0.2,
-    portalReveal: 0,
-    streakIntensity: 0,
+    coreBloom: 0.15,
     opacity: 0,
-    exitBurstAge: -1,
+    travelSpeed: 0,
   });
+
+  const petalSweepAgeRef = useRef<number>(-1);
 
   const sunflowerControlRef = useRef<SunflowerLayerControl>({
     visible: false,
@@ -186,7 +190,7 @@ function UnifiedInner({
     ownsCamera: false,
   });
 
-  // Mount SunflowerUniverseLayer in background right after Scene 01 loads so textures/shaders pre-warm!
+  // Preload & GPU-compile the existing Sunflower Universe behind the scenes right after Scene 01 loads
   const [mountSunflowerPreload, setMountSunflowerPreload] = useState(false);
   const texturesLoadedRef = useRef(false);
   const readySentRef = useRef(false);
@@ -211,7 +215,7 @@ function UnifiedInner({
     scoredPanelPivot,
   };
 
-  // Optional dev-only URL scrub (?journeyAt=<seconds>) for crisp shot inspection without altering default UX
+  // Optional dev-only URL scrub (?journeyAt=<seconds>) for exact shot verification
   const devScrubSecRef = useRef<number | null>(null);
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -224,14 +228,18 @@ function UnifiedInner({
     }
   }, []);
 
-  // Begin background preloading of the existing Sunflower Universe as soon as Scene 01 is ready
   useEffect(() => {
-    if (phase === "ready" || phase === "opening" || phase === "journey" || phase === "sunflower") {
+    if (
+      phase === "ready" ||
+      phase === "opening" ||
+      phase === "journey" ||
+      phase === "sunflower"
+    ) {
       setMountSunflowerPreload(true);
     }
   }, [phase]);
 
-  // Reset camera & stage cleanly in loading/ready states
+  // Reset cleanly on loading / ready
   useEffect(() => {
     if (phase !== "loading" && phase !== "ready") return;
     openingTlRef.current?.kill();
@@ -254,33 +262,31 @@ function UnifiedInner({
     if (pullTabPivot.current) pullTabPivot.current.rotation.x = 0;
     if (scoredPanelPivot.current) scoredPanelPivot.current.rotation.x = 0;
     burstAgeRef.current = -1;
+    petalSweepAgeRef.current = -1;
     studioLightsGainRef.current = 1;
     scene.background = null;
     scene.fog = null;
 
-    if (studioBgRef.current) {
-      studioBgRef.current.style.opacity = "1";
-    }
+    if (studioBgRef.current) studioBgRef.current.style.opacity = "1";
+    if (goldenVeilRef.current) goldenVeilRef.current.style.opacity = "0";
 
-    tunnelStateRef.current = {
+    galaxyStateRef.current = {
       visible: false,
       warmth: 0,
-      portalGlow: 0.2,
-      portalReveal: 0,
-      streakIntensity: 0,
+      coreBloom: 0.15,
       opacity: 0,
-      exitBurstAge: -1,
+      travelSpeed: 0,
     };
     sunflowerControlRef.current = {
       visible: false,
       lightBlend: 0,
       ownsCamera: false,
     };
-  }, [phase, baseCanCam, scene, studioBgRef]);
+  }, [phase, baseCanCam, scene, studioBgRef, goldenVeilRef]);
 
   // =========================================================================
-  // PHASE A — MECHANICAL CAN OPENING ONLY (~2.1s)
-  // Completes cleanly FIRST, then invokes onCanOpened() to start Scene 02!
+  // PHASE A — MECHANICAL CAN OPENING (~2.1s)
+  // Runs cleanly to completion BEFORE triggering the Galaxy Journey.
   // =========================================================================
   useEffect(() => {
     if (phase !== "opening") return;
@@ -303,7 +309,6 @@ function UnifiedInner({
     });
     openingTlRef.current = tl;
 
-    // Align can straight forward (rotation.y = 0) so the teardrop aperture is dead-center at (0, 1.268, 0.205)
     tl.to(
       root.rotation,
       { x: 0, y: 0, z: 0, duration: 0.9 * speed, ease: "power2.inOut" },
@@ -314,7 +319,6 @@ function UnifiedInner({
       0
     );
 
-    // Macro close-up onto the physical brushed aluminium pull-tab
     tl.to(
       cs,
       {
@@ -331,7 +335,6 @@ function UnifiedInner({
       0
     );
 
-    // Mechanical pull-tab hinge engagement -> crack lift -> realistic spring-back settle
     tl.to(tab.rotation, { x: 0.24, duration: 0.22 * speed, ease: "power2.out" }, 1.0 * speed)
       .to(
         tab.rotation,
@@ -350,7 +353,6 @@ function UnifiedInner({
       )
       .to(tab.rotation, { x: 0.36, duration: 0.42 * speed, ease: "power2.out" }, 1.62 * speed);
 
-    // Scored aluminium panel hinges cleanly downward into the dark interior aperture
     tl.to(
       panel.rotation,
       {
@@ -367,7 +369,6 @@ function UnifiedInner({
       1.28 * speed
     );
 
-    // Subtle micro-recoil on can body when seal cracks
     tl.to(root.position, { y: -0.02, duration: 0.1 * speed, ease: "power2.out" }, 1.3 * speed)
       .to(root.position, { y: 0, duration: 0.34 * speed, ease: "elastic.out(1, 0.55)" }, 1.4 * speed);
 
@@ -377,60 +378,58 @@ function UnifiedInner({
   }, [phase, reducedMotion, onCanOpened]);
 
   // =========================================================================
-  // PHASE B — SCENE 02: CONTINUOUS 5-SHOT 8.0-SECOND CAMERA JOURNEY
-  // Triggered strictly AFTER pull-tab mechanical opening completes!
+  // PHASE B — SCENE 02: CONTINUOUS COSMIC GALAXY JOURNEY (~8.8s)
+  // Can Aperture -> Deep Cosmic Space -> Massive Spiral Galaxy -> Radiant
+  // Golden Light Core -> Sweeping Realistic Petals -> Existing Sunflower Universe!
   // =========================================================================
   useEffect(() => {
     if (phase !== "journey") return;
 
     journeyTlRef.current?.kill();
     const cs = camStateRef.current;
-    const tState = tunnelStateRef.current;
+    const gState = galaxyStateRef.current;
     const sfCtrl = sunflowerControlRef.current;
     const d = JOURNEY_CONFIG.durations;
     const s = reducedMotion ? 0.65 : 1.0;
 
-    // Trigger continuous atmospheric soundscape crossfade
     if (devScrubSecRef.current === null) {
       canAudio.startJourneyAudio(s);
     }
 
-    const tunnelCenterY = JOURNEY_CONFIG.tunnel.centerY; // 1.98 (exact match to Sunflower Universe!)
+    const centerY = JOURNEY_CONFIG.galaxy.centerY; // 1.98 (exact match to Sunflower Universe!)
     const lightProxy = { studioGain: 1, sfBlend: 0 };
     const bgProxy = { opacity: 1 };
-    const darkCobaltBg = new THREE.Color("#030816");
+    const veilProxy = { opacity: 0 };
+    const deepCosmicBg = new THREE.Color("#020614");
     const warmDawnBg = new THREE.Color("#f0c9b2");
 
-    // Ensure opened can pose is coherent if entered directly via dev scrub
     if (pullTabPivot.current) pullTabPivot.current.rotation.x = 0.36;
     if (scoredPanelPivot.current) scoredPanelPivot.current.rotation.x = 1.36;
 
     const tl = gsap.timeline({
       onComplete: () => {
         if (devScrubSecRef.current !== null) return;
-        // Hand off camera smoothly to existing Sunflower Universe living breathing
-        tState.visible = false;
-        tState.opacity = 0;
+        gState.visible = false;
+        gState.opacity = 0;
         sfCtrl.visible = true;
         sfCtrl.lightBlend = 1;
         sfCtrl.ownsCamera = true;
+        if (goldenVeilRef.current) goldenVeilRef.current.style.opacity = "0";
         onJourneyComplete();
       },
     });
     journeyTlRef.current = tl;
 
     // -----------------------------------------------------------------------
-    // SHOT 01 (0.0s -> 1.5s): ENTER THE CAN
-    // Align directly over the opened teardrop aperture (0, 1.268, 0.205) and
-    // descend straight into the aperture center without clipping the can wall.
+    // STAGE 1 (0.0s -> 1.5s): CROSS THROUGH THE ACTUAL OPENED CAN APERTURE
     // -----------------------------------------------------------------------
-    const tShot1End = d.shot01EnterCan * s; // 1.5s
+    const tSpaceStart = d.enterAperture * s; // 1.5s
     tl.to(
       cs,
       {
         px: 0,
-        py: 1.68,
-        pz: 0.44,
+        py: 1.66,
+        pz: 0.42,
         lx: 0,
         ly: 1.15,
         lz: 0.205,
@@ -444,12 +443,12 @@ function UnifiedInner({
         cs,
         {
           px: 0,
-          py: 1.27,
+          py: 1.26,
           pz: 0.205,
           lx: 0,
-          ly: 0.25,
+          ly: 0.22,
           lz: 0.205,
-          fov: 50,
+          fov: 52,
           duration: 0.82 * s,
           ease: "power2.in",
         },
@@ -479,181 +478,177 @@ function UnifiedInner({
             studioLightsGainRef.current = lightProxy.studioGain;
           },
         },
-        1.05 * s
+        1.02 * s
       );
 
     // -----------------------------------------------------------------------
-    // SEAMLESS SPATIAL HANDOFF AT t = 1.5s (Aperture interior -> Metallic Tunnel)
-    // Zero black cut: dark cobalt-metallic aperture transitions directly into
-    // the shadowed cobalt-silver metallic tunnel aligned along -Z toward the sunflowers!
+    // SEAMLESS EXPANSION INTO DEEP COSMIC SPACE AT t = 1.5s (Zero black cut!)
     // -----------------------------------------------------------------------
     tl.call(
       () => {
         if (canStageRef.current) canStageRef.current.visible = false;
-        scene.background = darkCobaltBg;
-        tState.visible = true;
-        tState.opacity = 1;
-        tState.warmth = 0;
-        tState.portalGlow = 0.22;
-        tState.portalReveal = 0;
-        tState.streakIntensity = 0.25;
-        tState.exitBurstAge = -1;
+        scene.background = deepCosmicBg;
+        gState.visible = true;
+        gState.opacity = 0.08;
+        gState.warmth = 0;
+        gState.coreBloom = 0.16;
+        gState.travelSpeed = 0.2;
         sfCtrl.visible = false;
         sfCtrl.lightBlend = 0;
         sfCtrl.ownsCamera = false;
       },
       undefined,
-      tShot1End
+      tSpaceStart
     );
 
-    // Snap camera onto tunnel entry corridor right inside the dark metallic interior
     tl.set(
       cs,
       {
         px: 0,
-        py: tunnelCenterY,
-        pz: 52.4,
+        py: centerY + 2.4,
+        pz: JOURNEY_CONFIG.galaxy.entryZ, // 118
         lx: 0,
-        ly: tunnelCenterY,
-        lz: 0,
-        fov: 46,
+        ly: centerY,
+        lz: JOURNEY_CONFIG.galaxy.galaxyCenterZ,
+        fov: 48,
         roll: 0,
       },
-      tShot1End
+      tSpaceStart
     );
 
     // -----------------------------------------------------------------------
-    // SHOT 02 (1.5s -> 3.0s): THE METALLIC TUNNEL
-    // Monumental silver & deep cobalt-blue reflective architectural passage,
-    // floating silver-blue carbonation particles, controlled golden glow far ahead.
+    // STAGE 2 (1.5s -> 4.6s): ENTERING & FLYING THROUGH THE SPIRAL GALAXY
+    // Stars emerge immediately around camera; massive tilted 4-arm spiral galaxy
+    // grows ahead surrounded by purple-blue volumetric nebula clouds.
     // -----------------------------------------------------------------------
-    const tShot2Start = tShot1End; // 1.5s
-    const tShot2Dur = d.shot02MetallicTunnel * s; // 1.5s
-    const tShot3Start = tShot2Start + tShot2Dur; // 3.0s
+    const tFlightDur = d.spiralGalaxyFlight * s; // 3.1s
+    const tGoldenStart = tSpaceStart + tFlightDur; // 4.6s
+
+    // Stars & cosmic space blossom in smoothly right out of the dark aperture (0.45s)
+    tl.to(
+      gState,
+      {
+        opacity: 1.0,
+        duration: 0.55 * s,
+        ease: "power2.out",
+      },
+      tSpaceStart
+    )
+      .to(
+        cs,
+        {
+          px: 0.85,
+          py: centerY + 1.2,
+          pz: 48.0,
+          lx: 0,
+          ly: centerY,
+          lz: JOURNEY_CONFIG.galaxy.sunCoreZ,
+          fov: 53,
+          roll: 0.04,
+          duration: tFlightDur,
+          ease: "power1.inOut",
+        },
+        tSpaceStart
+      )
+      .to(
+        gState,
+        {
+          warmth: 0.22,
+          coreBloom: 0.38,
+          travelSpeed: 0.85,
+          duration: tFlightDur,
+          ease: "sine.inOut",
+        },
+        tSpaceStart
+      );
+
+    // -----------------------------------------------------------------------
+    // STAGE 3 (4.6s -> 6.7s): TRANSITION TO GOLDEN LIGHT
+    // Galaxy core expands into a radiant warm sun-like destination; purple-indigo
+    // nebula tones warm to amber; blue cosmic dust transforms into glowing gold!
+    // -----------------------------------------------------------------------
+    const tGoldenDur = d.goldenCoreApproach * s; // 2.1s
+    const tRevealStart = tGoldenStart + tGoldenDur; // 6.7s
 
     tl.to(
       cs,
       {
-        pz: 43.2,
-        py: tunnelCenterY + 0.06,
-        fov: 48,
-        roll: 0.025,
-        duration: tShot2Dur,
-        ease: "power1.in",
-      },
-      tShot2Start
-    ).to(
-      tState,
-      {
-        warmth: 0.14,
-        portalGlow: 0.36,
-        streakIntensity: 0.52,
-        duration: tShot2Dur,
-        ease: "sine.inOut",
-      },
-      tShot2Start
-    );
-
-    // -----------------------------------------------------------------------
-    // SHOT 03 (3.0s -> 5.0s): UNIVERSE TRAVEL
-    // Smooth accelerated forward glide; silver-blue carbonation particles morph
-    // into warm champagne & sunflower-gold; tunnel warms; destination stays hidden!
-    // -----------------------------------------------------------------------
-    const tShot3Dur = d.shot03UniverseTravel * s; // 2.0s
-    const tShot4Start = tShot3Start + tShot3Dur; // 5.0s
-
-    tl.to(
-      cs,
-      {
-        pz: 16.8,
-        py: tunnelCenterY - 0.04,
+        px: 0,
+        py: targetSunflowerCam.position[1],
+        pz: 23.5,
+        lx: 0,
+        ly: centerY,
+        lz: -10,
         fov: 54,
-        roll: -0.022,
-        duration: tShot3Dur,
+        roll: -0.02,
+        duration: tGoldenDur,
         ease: "power2.inOut",
       },
-      tShot3Start
+      tGoldenStart
     ).to(
-      tState,
+      gState,
       {
-        warmth: 0.84,
-        portalGlow: 0.82,
-        streakIntensity: 1.0,
-        duration: tShot3Dur,
-        ease: "power1.inOut",
+        warmth: 0.95,
+        coreBloom: 0.78,
+        travelSpeed: 1.0,
+        duration: tGoldenDur,
+        ease: "power2.inOut",
       },
-      tShot3Start
+      tGoldenStart
     );
 
     // -----------------------------------------------------------------------
-    // SHOT 04 (5.0s -> 6.5s): THE PORTAL REVEAL
-    // Circular golden volumetric exit fills ahead; existing Sunflower Universe
-    // reveals gradually right through the circular exit + 3D sunflower-gold burst!
+    // STAGE 4 (6.7s -> 8.8s): GOLDEN LIGHT BLOOM -> SWEEPING PETALS ->
+    // ENTERING THE EXISTING SUNFLOWER UNIVERSE
     // -----------------------------------------------------------------------
-    const tShot4Dur = d.shot04PortalReveal * s; // 1.5s
-    const tShot5Start = tShot4Start + tShot4Dur; // 6.5s
+    const tRevealDur = d.sunflowerRevealEntry * s; // 2.1s
+    const tPeakLight = tRevealStart + 0.62 * s;
 
-    // Reveal the pre-warmed existing Sunflower Universe right beyond the circular golden portal!
+    // Golden light swells gently to fill the frame (warm honey-ivory sunlight, NEVER black!)
+    tl.to(
+      cs,
+      {
+        pz: 10.4,
+        fov: 51,
+        roll: 0,
+        duration: 0.65 * s,
+        ease: "power2.in",
+      },
+      tRevealStart
+    ).to(
+      veilProxy,
+      {
+        opacity: 0.94,
+        duration: 0.62 * s,
+        ease: "power2.in",
+        onUpdate: () => {
+          if (goldenVeilRef.current) {
+            goldenVeilRef.current.style.opacity = veilProxy.opacity.toFixed(3);
+          }
+        },
+      },
+      tRevealStart
+    );
+
+    // At peak golden sunlight: galaxy vanishes naturally behind camera, existing pre-warmed
+    // Sunflower Universe reveals, and realistic curved 3D sunflower petals sweep across lens!
     tl.call(
       () => {
+        gState.visible = false;
+        gState.opacity = 0;
         sfCtrl.visible = true;
-        tState.exitBurstAge = 0;
+        sfCtrl.lightBlend = 1.0;
+        scene.background = warmDawnBg;
+        petalSweepAgeRef.current = 0;
         if (devScrubSecRef.current === null) {
           canAudio.startDestinationMusic();
         }
       },
       undefined,
-      tShot4Start
+      tPeakLight
     );
 
-    tl.to(
-      cs,
-      {
-        pz: 10.6,
-        py: targetSunflowerCam.position[1],
-        lx: targetSunflowerCam.lookAt[0],
-        ly: targetSunflowerCam.lookAt[1],
-        lz: targetSunflowerCam.lookAt[2],
-        fov: 49,
-        roll: 0,
-        duration: tShot4Dur,
-        ease: "power2.out",
-      },
-      tShot4Start
-    )
-      .to(
-        tState,
-        {
-          warmth: 1.0,
-          portalGlow: 0.95,
-          portalReveal: 0.92,
-          streakIntensity: 0.25,
-          duration: tShot4Dur * 0.85,
-          ease: "power2.inOut",
-        },
-        tShot4Start
-      )
-      .to(
-        lightProxy,
-        {
-          sfBlend: 0.95,
-          duration: tShot4Dur * 0.8,
-          ease: "power2.out",
-          onUpdate: () => {
-            sfCtrl.lightBlend = lightProxy.sfBlend;
-            scene.background = darkCobaltBg.clone().lerp(warmDawnBg, lightProxy.sfBlend);
-          },
-        },
-        tShot4Start
-      );
-
-    // -----------------------------------------------------------------------
-    // SHOT 05 (6.5s -> 8.0s): ENTER THE EXISTING SUNFLOWER UNIVERSE
-    // Camera physically exits the circular tunnel portal and decelerates smoothly
-    // into the exact initial camera pose of the existing Sunflower Universe!
-    // -----------------------------------------------------------------------
-    const tShot5Dur = d.shot05EnterSunflowers * s; // 1.5s
-
+    // Smooth deceleration into the exact existing Sunflower Universe entry coordinates while golden veil clears!
     tl.to(
       cs,
       {
@@ -665,43 +660,32 @@ function UnifiedInner({
         lz: targetSunflowerCam.lookAt[2],
         fov: targetSunflowerCam.fov,
         roll: 0,
-        duration: tShot5Dur,
+        duration: tRevealDur - 0.62 * s,
         ease: "power3.out",
       },
-      tShot5Start
-    )
-      .to(
-        tState,
-        {
-          portalReveal: 1.0,
-          opacity: 0,
-          streakIntensity: 0,
-          duration: 0.55 * s,
-          ease: "power2.inOut",
+      tPeakLight
+    ).to(
+      veilProxy,
+      {
+        opacity: 0,
+        duration: 1.05 * s,
+        ease: "power2.out",
+        onUpdate: () => {
+          if (goldenVeilRef.current) {
+            goldenVeilRef.current.style.opacity = veilProxy.opacity.toFixed(3);
+          }
         },
-        tShot5Start + 0.15 * s
-      )
-      .to(
-        lightProxy,
-        {
-          sfBlend: 1.0,
-          duration: 0.5 * s,
-          ease: "power1.out",
-          onUpdate: () => {
-            sfCtrl.lightBlend = lightProxy.sfBlend;
-            scene.background = warmDawnBg;
-          },
-        },
-        tShot5Start
-      );
+      },
+      tPeakLight + 0.08 * s
+    );
 
-    // Optional dev-only exact scrub (suppressEvents = false so stage handoff callbacks execute cleanly!)
+    // Optional dev-only exact scrub for crisp shot-by-shot verification
     if (devScrubSecRef.current !== null) {
       const targetSec = devScrubSecRef.current;
       tl.seek(targetSec, false);
       tl.pause();
-      if (targetSec >= tShot4Start) {
-        tState.exitBurstAge = Math.max(0.18, targetSec - tShot4Start);
+      if (targetSec >= tPeakLight) {
+        petalSweepAgeRef.current = Math.max(0.45, targetSec - tPeakLight);
       }
     }
 
@@ -714,6 +698,7 @@ function UnifiedInner({
     targetSunflowerCam,
     scene,
     studioBgRef,
+    goldenVeilRef,
     onJourneyComplete,
   ]);
 
@@ -732,18 +717,16 @@ function UnifiedInner({
     if (burstAgeRef.current >= 0) {
       burstAgeRef.current += dt;
     }
-    if (tunnelStateRef.current.exitBurstAge >= 0 && devScrubSecRef.current === null) {
-      tunnelStateRef.current.exitBurstAge += dt;
+    if (petalSweepAgeRef.current >= 0 && devScrubSecRef.current === null) {
+      petalSweepAgeRef.current += dt;
     }
 
-    // Scale studio lights smoothly to 0 as camera enters the dark metallic tunnel
     const sg = studioLightsGainRef.current;
     if (studioAmbientRef.current) studioAmbientRef.current.intensity = 0.22 * sg;
     if (studioKeyRef.current) studioKeyRef.current.intensity = 1.75 * sg;
     if (studioRimRef.current) studioRimRef.current.intensity = 2.1 * sg;
     if (studioTopRef.current) studioTopRef.current.intensity = 4.2 * sg;
 
-    // Subtle luxury idle breathing on the Red Bull can during ready/loading
     if (rootGroup.current && (phase === "ready" || phase === "loading")) {
       const m = reducedMotion ? 0.15 : 1.0;
       rootGroup.current.rotation.y =
@@ -758,7 +741,6 @@ function UnifiedInner({
         m;
     }
 
-    // Apply unified camera rig while Can or Tunnel Journey owns the camera
     if (!sunflowerControlRef.current.ownsCamera) {
       const cs = camStateRef.current;
       const persp = camera as THREE.PerspectiveCamera;
@@ -774,7 +756,6 @@ function UnifiedInner({
       }
     }
 
-    // Project exact 3D pull-tab anchor into 2D viewport CSS vars during ready/loading
     const nowMs = performance.now();
     if (
       experienceRootRef.current &&
@@ -797,14 +778,10 @@ function UnifiedInner({
     }
   });
 
-  const tunnelParticleCount =
-    tier === "high"
-      ? JOURNEY_CONFIG.tunnel.particleCountHigh
-      : JOURNEY_CONFIG.tunnel.particleCountBalanced;
+  const galaxyQuality = tier === "high" ? "high" : "balanced";
 
   return (
     <>
-      {/* Studio PMREM environment map illuminating both the Red Bull can & brushed metallic tunnel ribs */}
       <Environment resolution={256} frames={1}>
         <color attach="background" args={["#040814"]} />
         <Lightformer
@@ -910,19 +887,23 @@ function UnifiedInner({
         />
       </group>
 
-      {/* STAGE 2: Procedural Surreal Metallic-to-Golden Tunnel (connects aperture -> sunflower field!) */}
-      <MetallicTunnel
-        stateRef={tunnelStateRef}
-        particleCount={tunnelParticleCount}
+      {/* STAGE 2: Immersive Real-Time 3D Spiral Galaxy, Volumetric Nebulae & Golden Core */}
+      <GalaxyUniverse
+        stateRef={galaxyStateRef}
+        quality={galaxyQuality}
         reducedMotion={reducedMotion}
       />
 
-      {/* STAGE 3: Existing Sunflower Universe (preloaded hidden on GPU so reveal has zero pop-in or black frames!) */}
+      {/* STAGE 3: Existing Pre-Warmed Sunflower Universe + Sweeping Transition Petals */}
       {mountSunflowerPreload && (
         <Suspense fallback={null}>
           <SunflowerUniverseLayer
             controlRef={sunflowerControlRef}
             tier={tier}
+            reducedMotion={reducedMotion}
+          />
+          <TransitionPetals
+            sweepAgeRef={petalSweepAgeRef}
             reducedMotion={reducedMotion}
           />
         </Suspense>
@@ -935,6 +916,7 @@ export default function UnifiedJourneyCanvas({
   phase,
   reducedMotion,
   studioBgRef,
+  goldenVeilRef,
   experienceRootRef,
   onPullTabInteract,
   onTabHoverChange,
@@ -972,7 +954,7 @@ export default function UnifiedJourneyCanvas({
           position: [...CAN_SCENE_CONFIG.camera.portrait.position],
           fov: CAN_SCENE_CONFIG.camera.portrait.fov,
           near: 0.06,
-          far: 240,
+          far: 320,
         }}
         gl={{
           antialias: true,
@@ -1005,6 +987,7 @@ export default function UnifiedJourneyCanvas({
             tier={tier}
             condensationCount={condensationCount}
             studioBgRef={studioBgRef}
+            goldenVeilRef={goldenVeilRef}
             experienceRootRef={experienceRootRef}
             onPullTabInteract={onPullTabInteract}
             onTabHoverChange={onTabHoverChange}

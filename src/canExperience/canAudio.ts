@@ -135,11 +135,11 @@ class CanAudioController {
   }
 
   /**
-   * Scene 02 continuous audio arc (8.0 seconds):
-   * - 0.0s..1.8s: Atmospheric aperture entry whoosh
-   * - 1.2s..6.4s: Surreal cobalt-metallic cinematic tunnel ambience warming smoothly
-   * - 5.0s..7.8s: Warm golden portal reveal bloom
-   * - 6.4s+: Destination ambient dawn chord OR licensed user-provided track crossfade
+   * Scene 02 continuous cosmic galaxy -> sunflower universe audio progression (~8.8s):
+   * - 0.0s..1.8s: Can fizz fades away; soft celestial cosmic ambience begins
+   * - 1.6s..5.5s: Gentle cinematic space-travel whoosh accompanies spiral galaxy flight
+   * - 5.2s..8.2s: Atmospheric golden transition shimmer blooms warmly
+   * - 7.0s+: Warm sunrise dawn ambience (or user-supplied licensed destination track)
    */
   public startJourneyAudio(timeScale = 1.0): void {
     if (this.muted || typeof window === "undefined") return;
@@ -151,76 +151,75 @@ class CanAudioController {
     const now = ctx.currentTime;
     const s = timeScale;
 
-    // 1. Subtle deep atmospheric entry whoosh (0.0s -> 2.4s)
+    // 1. Gentle cinematic space-travel air whoosh (0.4s -> 7.6s)
     const whooshNoise = ctx.createBufferSource();
-    whooshNoise.buffer = this.createNoiseBuffer(ctx, 7.5 * s, false);
+    whooshNoise.buffer = this.createNoiseBuffer(ctx, 8.5 * s, false);
     const whooshFilter = ctx.createBiquadFilter();
     whooshFilter.type = "bandpass";
-    whooshFilter.Q.setValueAtTime(1.8, now);
-    whooshFilter.frequency.setValueAtTime(180, now);
-    whooshFilter.frequency.exponentialRampToValueAtTime(620, now + 1.5 * s);
-    whooshFilter.frequency.exponentialRampToValueAtTime(1150, now + 4.4 * s);
-    whooshFilter.frequency.exponentialRampToValueAtTime(340, now + 6.8 * s);
+    whooshFilter.Q.setValueAtTime(1.4, now);
+    whooshFilter.frequency.setValueAtTime(140, now);
+    whooshFilter.frequency.exponentialRampToValueAtTime(520, now + 2.4 * s);
+    whooshFilter.frequency.exponentialRampToValueAtTime(980, now + 5.2 * s);
+    whooshFilter.frequency.exponentialRampToValueAtTime(280, now + 7.8 * s);
 
     const whooshGain = ctx.createGain();
     whooshGain.gain.setValueAtTime(0.0001, now);
-    whooshGain.gain.linearRampToValueAtTime(0.22, now + 1.2 * s);
-    whooshGain.gain.linearRampToValueAtTime(0.32, now + 4.3 * s);
-    whooshGain.gain.exponentialRampToValueAtTime(0.0001, now + 7.1 * s);
+    whooshGain.gain.linearRampToValueAtTime(0.18, now + 1.8 * s);
+    whooshGain.gain.linearRampToValueAtTime(0.28, now + 4.8 * s);
+    whooshGain.gain.exponentialRampToValueAtTime(0.0001, now + 8.0 * s);
 
     whooshNoise.connect(whooshFilter);
     whooshFilter.connect(whooshGain);
     whooshGain.connect(dest);
     whooshNoise.start(now);
-    whooshNoise.stop(now + 7.3 * s);
+    whooshNoise.stop(now + 8.2 * s);
     this.activeNodes.push(whooshNoise, whooshFilter, whooshGain);
 
-    // 2. Surreal resonant metallic tunnel ambience (D3 + A3 cool harmonic fifth warming into Dmaj9!)
+    // 2. Soft vast cosmic space ambience (celestial D2 + A2 + E3 shimmering pad)
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = "lowpass";
-    padFilter.frequency.setValueAtTime(420, now + 0.8 * s);
-    padFilter.frequency.exponentialRampToValueAtTime(1850, now + 5.6 * s);
-    padFilter.frequency.exponentialRampToValueAtTime(920, now + 8.5 * s);
+    padFilter.frequency.setValueAtTime(360, now + 0.5 * s);
+    padFilter.frequency.exponentialRampToValueAtTime(1950, now + 6.4 * s);
+    padFilter.frequency.exponentialRampToValueAtTime(980, now + 9.5 * s);
 
     const padGain = ctx.createGain();
-    padGain.gain.setValueAtTime(0.0001, now + 0.8 * s);
-    padGain.gain.linearRampToValueAtTime(0.18, now + 2.4 * s);
-    padGain.gain.linearRampToValueAtTime(0.26, now + 5.6 * s);
-    padGain.gain.linearRampToValueAtTime(0.14, now + 8.0 * s);
-    padGain.gain.exponentialRampToValueAtTime(0.0001, now + 15.0 * s);
+    padGain.gain.setValueAtTime(0.0001, now + 0.5 * s);
+    padGain.gain.linearRampToValueAtTime(0.19, now + 2.4 * s);
+    padGain.gain.linearRampToValueAtTime(0.27, now + 6.4 * s);
+    padGain.gain.linearRampToValueAtTime(0.14, now + 9.0 * s);
+    padGain.gain.exponentialRampToValueAtTime(0.0001, now + 16.5 * s);
 
     padFilter.connect(padGain);
     padGain.connect(dest);
     this.activeNodes.push(padFilter, padGain);
 
-    // Cool metallic drone notes (start during tunnel entry)
-    const coolFreqs = [146.83, 220.0]; // D3, A3
-    for (const freq of coolFreqs) {
+    const cosmicFreqs = [73.42, 146.83, 220.0, 329.63]; // D2, D3, A3, E4 celestial open fifth/ninth
+    for (const freq of cosmicFreqs) {
       const osc = ctx.createOscillator();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now + 0.8 * s);
+      osc.frequency.setValueAtTime(freq, now + 0.5 * s);
       osc.connect(padFilter);
-      osc.start(now + 0.8 * s);
-      osc.stop(now + 15.2 * s);
+      osc.start(now + 0.5 * s);
+      osc.stop(now + 16.6 * s);
       this.activeNodes.push(osc);
     }
 
-    // Warm golden reveal harmony (F#4, C#5, E5 — radiant sunrise warmth entering at Shot 04!)
-    const warmFreqs = [369.99, 554.37, 659.25];
+    // 3. Warm golden transition shimmer & sunrise ambience blooming into the Sunflower Universe
+    const warmFreqs = [369.99, 440.0, 554.37, 659.25]; // F#4, A4, C#5, E5 warm radiant Dmaj9
     const warmGain = ctx.createGain();
-    warmGain.gain.setValueAtTime(0.0001, now + 4.4 * s);
-    warmGain.gain.linearRampToValueAtTime(0.11, now + 6.2 * s);
-    warmGain.gain.exponentialRampToValueAtTime(0.0001, now + 15.0 * s);
+    warmGain.gain.setValueAtTime(0.0001, now + 4.8 * s);
+    warmGain.gain.linearRampToValueAtTime(0.11, now + 6.9 * s);
+    warmGain.gain.exponentialRampToValueAtTime(0.0001, now + 16.5 * s);
     warmGain.connect(padFilter);
     this.activeNodes.push(warmGain);
 
     for (const freq of warmFreqs) {
       const osc = ctx.createOscillator();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now + 4.4 * s);
+      osc.frequency.setValueAtTime(freq, now + 4.8 * s);
       osc.connect(warmGain);
-      osc.start(now + 4.4 * s);
-      osc.stop(now + 15.2 * s);
+      osc.start(now + 4.8 * s);
+      osc.stop(now + 16.6 * s);
       this.activeNodes.push(osc);
     }
   }
