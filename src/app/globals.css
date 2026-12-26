@@ -14,7 +14,42 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
-  background-color: #f3cdb8;
+  background-color: #040917;
+}
+
+@keyframes loaderOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loader-orbit {
+  animation: loaderOrbitSpin 2.8s linear infinite;
+}
+
+@keyframes tabHintFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translateY(4px);
+    opacity: 1;
+  }
+}
+
+.tab-hint-float {
+  animation: tabHintFloat 2.4s ease-in-out infinite;
+}
+
+.can-focus-ring:focus-visible {
+  outline: 2px solid #dce8ff;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgba(140, 182, 255, 0.25);
 }
 
 .next-cta-button:focus-visible {
@@ -28,6 +63,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .loader-orbit,
+  .tab-hint-float {
+    animation: none;
+  }
   .next-cta-button {
     transition: none;
   }

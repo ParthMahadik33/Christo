@@ -29,3 +29,20 @@ Poly Haven does not publish a 3D sunflower model, and Blender was not installed 
 | `public/assets/textures/sunflower/stem_albedo.png` | 512×512 tileable fibrous herbaceous stem albedo | Original (`scripts/prepare-assets.py`) | Project original |
 | `public/assets/textures/sunflower/stem_normal.png` | 512×512 tileable stem fiber normal map | Original (`scripts/prepare-assets.py`) | Project original |
 | `public/assets/poster-dawn.jpg` | Progressive loading poster & non-WebGL fallback keyframe captured directly from Scene 01's dawn render | Captured from Scene 01 WebGL render | Project original |
+
+## 3. Red Bull Can Experience Assets (Loader + Scene 01 — Personal Visual Tribute)
+
+Blender is not installed in this environment, and rather than using an unlicensed third-party ripped model or a generic cylinder placeholder, the multi-part 250ml slim aluminium can (`LatheGeometry` contoured chime/neck/double-seam rim, extruded recessed lid with true teardrop aperture cutout, separately hinged scored opening panel, separately modelled stay-on pull-tab, interior chamber, and instanced chilled condensation droplets) and 2048×2048 PBR label & 1024×1024 spun-aluminium textures were authored cleanly for this project. Red Bull packaging artwork is recreated strictly as a personal visual tribute and implies no official brand affiliation.
+
+| Local Path | Description | Generator / Source | Licence / Note |
+|---|---|---|---|
+| `src/canExperience/canGeometry.ts` | Precision multi-part 250ml slim aluminium can 3D geometry (body, chime, neck, double-seam rim, aperture lid, hinged scored panel, stay-on pull-tab, interior cavity, condensation droplets) | Original (`src/canExperience/canGeometry.ts`) | Project original |
+| `public/assets/can/redbull_label_albedo.png` | 2048×2048 aspect-compensated metallic royal-blue & brushed silver Red Bull packaging tribute albedo | Original (`scripts/prepare-can-assets.py`) | Project original (personal visual tribute; no official brand affiliation) |
+| `public/assets/can/redbull_label_metalness.png` | 2048×2048 silkscreen ink vs bare metallic aluminium metalness map | Original (`scripts/prepare-can-assets.py`) | Project original |
+| `public/assets/can/redbull_label_roughness.png` | 2048×2048 brushed aluminium micro-grain & subtle surface imperfections roughness map | Original (`scripts/prepare-can-assets.py`) | Project original |
+| `public/assets/can/redbull_label_normal.png` | 2048×2048 brushed metal & raised print normal map | Original (`scripts/prepare-can-assets.py`) | Project original |
+| `public/assets/can/alu_brushed_roughness.png` | 1024×1024 concentric spun-aluminium lid & pull-tab roughness map | Original (`scripts/prepare-can-assets.py`) | Project original |
+| `public/assets/can/alu_brushed_normal.png` | 1024×1024 concentric spun-aluminium lid & pull-tab normal map | Original (`scripts/prepare-can-assets.py`) | Project original |
+| `public/assets/can/studio-bg-portrait.jpg` | Custom 9:16 portrait midnight-navy, cobalt & warm champagne commercial studio backdrop (empty stage, glossy floor reflection) | Generated via Nano Banana (`image-generator`) | Project original |
+| `public/assets/can/studio-bg-landscape.jpg` | Custom 16:9 landscape midnight-navy, cobalt & warm champagne commercial studio backdrop (empty stage, glossy floor reflection) | Generated via Nano Banana (`image-generator`) | Project original |
+| `src/canExperience/canAudio.ts` | Synthesized Web Audio API metallic tab crack, pressurized CO2 hiss, and decaying carbonation fizz | Original procedural Web Audio | Project original (zero unlicensed audio files) |

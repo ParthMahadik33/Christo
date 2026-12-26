@@ -1,5 +1,5 @@
-import { TitlePageScene } from "@/scene01/TitlePageScene";
+import { CanExperiencePage } from "@/canExperience/CanExperiencePage";
 
 export default function HomePage() {
-  return <TitlePageScene />;
+  return <CanExperiencePage />;
 }
