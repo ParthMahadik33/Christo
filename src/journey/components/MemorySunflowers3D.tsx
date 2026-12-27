@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -233,8 +233,10 @@ export function MemorySunflowers3D({
 }: MemorySunflowers3DProps) {
   const { camera } = useThree();
   const items = useMemo(() => getEnabledMemoryFlowers(), []);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [controlTick, setControlTick] = useState(0);
+  void interactive;
+  void focusedMemoryId;
+  void onSelectFlower;
+  void onFocusedControlChange;
 
   // Build 3 distinct hero-LOD sunflower variants WITH domed circular memory disks
   const variants = useMemo(
@@ -243,17 +245,6 @@ export function MemorySunflowers3D({
       buildSunflowerGeometry("hero", 929, true),
       buildSunflowerGeometry("hero", 1049, true),
     ],
-    []
-  );
-
-  const hitSphereGeom = useMemo(() => new THREE.SphereGeometry(0.46, 12, 10), []);
-  const hitMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      }),
     []
   );
 
@@ -382,8 +373,6 @@ export function MemorySunflowers3D({
       document.body.style.cursor = "";
       canAudio.setVideoDucking(false);
       variants.forEach((v) => v.dispose());
-      hitSphereGeom.dispose();
-      hitMat.dispose();
       runtimes.forEach((rt) => {
         if (rt.videoEl) {
           rt.videoEl.pause();
@@ -395,9 +384,9 @@ export function MemorySunflowers3D({
         rt.material.dispose();
       });
     };
-  }, [variants, hitSphereGeom, hitMat, runtimes]);
+  }, [variants, runtimes]);
 
-  // Pause all video elements cleanly when tab becomes hidden; re-mute any unfocused flower
+  // Pause all video elements cleanly when tab becomes hidden
   useEffect(() => {
     const onVisChange = () => {
       if (document.hidden) {
@@ -408,86 +397,6 @@ export function MemorySunflowers3D({
     document.addEventListener("visibilitychange", onVisChange);
     return () => document.removeEventListener("visibilitychange", onVisChange);
   }, [runtimes]);
-
-  // Ensure whenever focused flower changes, all other flowers stay muted and userPaused resets cleanly
-  useEffect(() => {
-    let focusedRt: ManagedFlowerRuntime | null = null;
-    runtimes.forEach((rt) => {
-      if (rt.item.id === focusedMemoryId) {
-        focusedRt = rt;
-      } else {
-        rt.userPaused = false;
-        rt.userMuted = true;
-        if (rt.videoEl) {
-          rt.videoEl.muted = true;
-        }
-      }
-    });
-
-    if (!focusedRt) {
-      canAudio.setVideoDucking(false);
-      onFocusedControlChange?.(null);
-      return;
-    }
-
-    const activeRt: ManagedFlowerRuntime = focusedRt;
-    const publishControl = () => {
-      onFocusedControlChange?.({
-        id: activeRt.item.id,
-        type: activeRt.item.type,
-        isPlaying: activeRt.videoEl ? !activeRt.videoEl.paused : false,
-        isMuted: activeRt.userMuted,
-        videoReady: activeRt.hasFirstFrame,
-        autoplayBlocked: activeRt.autoplayBlocked,
-        togglePlay: () => {
-          const vid = activeRt.videoEl;
-          if (!vid) return;
-          if (vid.paused) {
-            activeRt.userPaused = false;
-            vid.muted = activeRt.userMuted;
-            void vid
-              .play()
-              .then(() => {
-                activeRt.hasFirstFrame = true;
-                activeRt.autoplayBlocked = false;
-                canAudio.setVideoDucking(!activeRt.userMuted);
-                setControlTick((n) => n + 1);
-              })
-              .catch(() => {
-                vid.muted = true;
-                activeRt.userMuted = true;
-                void vid.play().catch(() => {
-                  activeRt.autoplayBlocked = true;
-                });
-                setControlTick((n) => n + 1);
-              });
-          } else {
-            activeRt.userPaused = true;
-            vid.pause();
-            canAudio.setVideoDucking(false);
-            setControlTick((n) => n + 1);
-          }
-        },
-        toggleMute: () => {
-          const vid = activeRt.videoEl;
-          if (!vid) return;
-          const nextMuted = !activeRt.userMuted;
-          activeRt.userMuted = nextMuted;
-          vid.muted = nextMuted;
-          if (!nextMuted && vid.paused && !activeRt.userPaused) {
-            void vid.play().catch(() => {
-              vid.muted = true;
-              activeRt.userMuted = true;
-            });
-          }
-          canAudio.setVideoDucking(!activeRt.userMuted && !vid.paused);
-          setControlTick((n) => n + 1);
-        },
-      });
-    };
-
-    publishControl();
-  }, [focusedMemoryId, controlTick, runtimes, onFocusedControlChange]);
 
   const camForwardRef = useRef(new THREE.Vector3());
   const toFlowerRef = useRef(new THREE.Vector3());
@@ -506,12 +415,9 @@ export function MemorySunflowers3D({
       return;
     }
 
-    // 1. Update smooth fade-in (`uVideoMix`) and hover/focus warmth per flower
+    // 1. Update smooth fade-in (`uVideoMix`) per flower — plays continuously right inside the flower
     for (let i = 0; i < runtimes.length; i++) {
       const rt = runtimes[i];
-      const isFocused = rt.item.id === focusedMemoryId;
-      const isHovered = rt.item.id === hoveredId;
-
       const targetMix =
         rt.item.type === "video" &&
         rt.hasFirstFrame &&
@@ -521,10 +427,7 @@ export function MemorySunflowers3D({
           : 0.0;
       rt.currentMix += (targetMix - rt.currentMix) * Math.min(1, dt * 4.5);
       rt.material.uniforms.uVideoMix.value = rt.currentMix;
-
-      const targetBoost = isFocused ? 1.0 : isHovered ? 0.55 : 0.0;
-      rt.material.uniforms.uFocusBoost.value +=
-        (targetBoost - rt.material.uniforms.uFocusBoost.value) * Math.min(1, dt * 6);
+      rt.material.uniforms.uFocusBoost.value = 0.25;
       rt.material.uniforms.uAmbientTime.value = t;
       rt.material.uniforms.uUseAmbientShimmer.value =
         rt.item.type === "video" && rt.autoplayBlocked ? 1.0 : 0.0;
@@ -551,11 +454,9 @@ export function MemorySunflowers3D({
       const dot =
         dist > 0.01 ? toFlowerRef.current.dot(camForwardRef.current) / dist : 1;
 
-      const isFocused = rt.item.id === focusedMemoryId;
       const inRange = dist <= MEMORY_WALK_PATH.lazyLoadDistance && dot > -0.15;
-      if (isFocused || inRange) {
-        // Focused flower always wins priority; otherwise favor closest ahead flowers
-        const score = isFocused ? -100 : dist - dot * 2.5;
+      if (inRange) {
+        const score = dist - dot * 2.5;
         scored.push({ rt, score });
       }
     }
@@ -569,30 +470,24 @@ export function MemorySunflowers3D({
       if (!vid) continue;
 
       if (activeSet.has(rt)) {
-        // Lazy-attach video source only once the flower approaches view
         if (!rt.srcAttached) {
           rt.srcAttached = true;
           vid.preload = "auto";
           vid.src = rt.item.src;
           vid.load();
         }
-        if (!rt.userPaused && vid.paused) {
-          vid.muted = rt.item.id === focusedMemoryId ? rt.userMuted : true;
+        if (vid.paused) {
+          vid.muted = true;
           void vid
             .play()
             .then(() => {
               rt.autoplayBlocked = false;
-              if (rt.item.id === focusedMemoryId) {
-                setControlTick((n) => n + 1);
-              }
             })
             .catch(() => {
-              // Mobile autoplay fallback: keep warm poster + subtle shimmer cleanly visible
               rt.autoplayBlocked = true;
             });
         }
       } else {
-        // Pause out-of-view / distant videos to protect mobile CPU & battery
         if (!vid.paused) {
           vid.pause();
         }
@@ -653,28 +548,6 @@ export function MemorySunflowers3D({
                 material={rt.material}
               />
             )}
-
-            {/* Forgiving invisible tap sphere over the flower head for effortless mobile taps */}
-            <mesh
-              geometry={hitSphereGeom}
-              material={hitMat}
-              position={[geom.headCenter.x, geom.headCenter.y, geom.headCenter.z + 0.05]}
-              onClick={(e) => {
-                if (!interactive) return;
-                e.stopPropagation();
-                onSelectFlower(item.id);
-              }}
-              onPointerOver={(e) => {
-                if (!interactive) return;
-                e.stopPropagation();
-                setHoveredId(item.id);
-                document.body.style.cursor = "pointer";
-              }}
-              onPointerOut={() => {
-                setHoveredId((prev) => (prev === item.id ? null : prev));
-                document.body.style.cursor = "";
-              }}
-            />
           </group>
         );
       })}

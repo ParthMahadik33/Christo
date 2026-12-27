@@ -154,7 +154,7 @@ function generateFieldInstances(
     if (isInsideWalkClearance(x, z)) continue;
 
     // Near the clearing, path corridor, and memory stations, use wider organic spacing so close blooms never clip
-    const nearClearingOrPath = z > -27.5 && Math.abs(x) < 6.8;
+    const nearClearingOrPath = z > -39.5 && Math.abs(x) < 6.8;
     pushFlower(x, z, 0, nearClearingOrPath ? 0.82 * 0.82 : minDistSq);
   }
 
@@ -272,12 +272,12 @@ export function SunflowerField({
 
   const midInstances = useMemo(
     () =>
-      generateFieldInstances(midgroundCount, 2.2, -28.5, 0.58, 1337, [0.76, 1.12], true),
+      generateFieldInstances(midgroundCount, 2.2, -39.5, 0.58, 1337, [0.76, 1.12], true),
     [midgroundCount]
   );
 
   const farInstances = useMemo(
-    () => generateFieldInstances(farFieldCount, -22.0, -54.0, 0.68, 4242, [0.72, 1.18]),
+    () => generateFieldInstances(farFieldCount, -26.0, -56.0, 0.68, 4242, [0.72, 1.18]),
     [farFieldCount]
   );
 
