@@ -667,9 +667,21 @@ function UnifiedInner({
     // STAGE 3 (4.6s -> 6.7s): TRANSITION TO GOLDEN LIGHT
     // Galaxy core expands into a radiant warm sun-like destination; purple-indigo
     // nebula tones warm to amber; blue cosmic dust transforms into glowing gold!
+    // Start Mulaqat gently right here as everything turns golden.
     // -----------------------------------------------------------------------
     const tGoldenDur = d.goldenCoreApproach * s; // 2.1s
     const tRevealStart = tGoldenStart + tGoldenDur; // 6.7s
+    const tSongStart = tGoldenStart + 0.35 * s; // ~4.95s: right as the golden bloom takes over
+
+    tl.call(
+      () => {
+        if (devScrubSecRef.current === null) {
+          canAudio.startDestinationMusic();
+        }
+      },
+      undefined,
+      tSongStart
+    );
 
     tl.to(
       cs,
@@ -742,7 +754,7 @@ function UnifiedInner({
         scene.background = warmDawnBg;
         petalSweepAgeRef.current = 0;
         if (devScrubSecRef.current === null) {
-          canAudio.startDestinationMusic();
+          canAudio.ensureDestinationMusicPlaying();
         }
       },
       undefined,

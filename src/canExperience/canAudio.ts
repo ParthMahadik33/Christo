@@ -317,9 +317,9 @@ class CanAudioController {
     const padGain = ctx.createGain();
     padGain.gain.setValueAtTime(0.0001, now + 0.5 * s);
     padGain.gain.linearRampToValueAtTime(0.19, now + 2.4 * s);
-    padGain.gain.linearRampToValueAtTime(0.27, now + 6.4 * s);
-    padGain.gain.linearRampToValueAtTime(0.14, now + 9.0 * s);
-    padGain.gain.exponentialRampToValueAtTime(0.0001, now + 16.5 * s);
+    padGain.gain.linearRampToValueAtTime(0.24, now + 4.8 * s);
+    // Step back smoothly right as Mulaqat fades in during the golden transition
+    padGain.gain.exponentialRampToValueAtTime(0.0001, now + 8.4 * s);
 
     padFilter.connect(padGain);
     padGain.connect(dest);
@@ -332,26 +332,26 @@ class CanAudioController {
       osc.frequency.setValueAtTime(freq, now + 0.5 * s);
       osc.connect(padFilter);
       osc.start(now + 0.5 * s);
-      osc.stop(now + 16.6 * s);
+      osc.stop(now + 8.6 * s);
       this.activeNodes.push(osc);
     }
 
-    // 3. Warm golden transition shimmer & sunrise ambience blooming into the Sunflower Universe
+    // 3. Brief warm golden transition shimmer handing off cleanly into Mulaqat
     const warmFreqs = [369.99, 440.0, 554.37, 659.25]; // F#4, A4, C#5, E5 warm radiant Dmaj9
     const warmGain = ctx.createGain();
-    warmGain.gain.setValueAtTime(0.0001, now + 4.8 * s);
-    warmGain.gain.linearRampToValueAtTime(0.11, now + 6.9 * s);
-    warmGain.gain.exponentialRampToValueAtTime(0.0001, now + 16.5 * s);
+    warmGain.gain.setValueAtTime(0.0001, now + 4.2 * s);
+    warmGain.gain.linearRampToValueAtTime(0.09, now + 5.6 * s);
+    warmGain.gain.exponentialRampToValueAtTime(0.0001, now + 8.4 * s);
     warmGain.connect(padFilter);
     this.activeNodes.push(warmGain);
 
     for (const freq of warmFreqs) {
       const osc = ctx.createOscillator();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now + 4.8 * s);
+      osc.frequency.setValueAtTime(freq, now + 4.2 * s);
       osc.connect(warmGain);
-      osc.start(now + 4.8 * s);
-      osc.stop(now + 16.6 * s);
+      osc.start(now + 4.2 * s);
+      osc.stop(now + 8.6 * s);
       this.activeNodes.push(osc);
     }
   }
