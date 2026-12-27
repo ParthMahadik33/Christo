@@ -14,6 +14,7 @@ import { MemoryMontageOverlay } from "@/journey/components/MemoryMontageOverlay"
 import { LetterSceneOverlay } from "@/journey/components/LetterSceneOverlay";
 import { FinalQuestionOverlay } from "@/journey/components/FinalQuestionOverlay";
 import type { FocusedFlowerPlaybackControl } from "@/journey/components/MemorySunflowers3D";
+import type { LetterStage } from "@/journey/components/LetterStationery3D";
 import type { FinalResponseChoiceId } from "@/data/finalQuestion";
 
 const UnifiedJourneyCanvas = dynamic(
@@ -82,6 +83,7 @@ export function CanExperiencePage({
   const [tabHovered, setTabHovered] = useState(false);
   const [preloadAttempt, setPreloadAttempt] = useState(0);
   const [walkCompleted, setWalkCompleted] = useState(false);
+  const [letterStage, setLetterStage] = useState<LetterStage>("sealed");
   const [focusedFlowerControl, setFocusedFlowerControl] =
     useState<FocusedFlowerPlaybackControl | null>(null);
 
@@ -193,7 +195,11 @@ export function CanExperiencePage({
           canStateStore.enterLetter();
           canStateStore.completeLetter();
         }, 1200);
-      } else if (params && params.get("letter") !== null) {
+      } else if (
+        params &&
+        (params.get("letter") !== null || params.get("letterOpen") !== null)
+      ) {
+        const openImmediately = params.get("letterOpen") !== null;
         window.setTimeout(() => {
           canStateStore.startOpening();
           canStateStore.startJourney();
@@ -203,6 +209,7 @@ export function CanExperiencePage({
           canStateStore.startMontage();
           canStateStore.completeMontage();
           montageProgressRef.current = 1;
+          setLetterStage(openImmediately ? "reading" : "sealed");
           canStateStore.enterLetter();
         }, 1200);
       } else if (
@@ -351,9 +358,18 @@ export function CanExperiencePage({
 
   const handleProceedToLetter = useCallback(() => {
     montageProgressRef.current = 1;
+    setLetterStage("sealed");
     canStateStore.enterLetter();
     onProceedToLetter?.();
   }, [onProceedToLetter]);
+
+  const handleTriggerLetterOpen = useCallback(() => {
+    setLetterStage((prev) => (prev === "sealed" ? "opening" : prev));
+  }, []);
+
+  const handleLetterOpenComplete = useCallback(() => {
+    setLetterStage("reading");
+  }, []);
 
   const handleLetterComplete = useCallback(() => {
     canStateStore.completeLetter();
@@ -361,6 +377,7 @@ export function CanExperiencePage({
   }, [onLetterComplete]);
 
   const handleBackToMontageFromLetter = useCallback(() => {
+    setLetterStage("sealed");
     canStateStore.returnToMontageFromLetter();
   }, []);
 
@@ -439,6 +456,7 @@ export function CanExperiencePage({
           phase={snapshot.phase}
           focusedMemoryFlowerId={snapshot.focusedMemoryFlowerId}
           memoryWalkPaused={snapshot.memoryWalkPaused}
+          letterStage={letterStage}
           finalResponseId={snapshot.finalResponseId}
           montageProgressRef={montageProgressRef}
           reducedMotion={reducedMotion}
@@ -454,6 +472,8 @@ export function CanExperiencePage({
           onSelectMemoryFlower={handleSelectMemoryFlower}
           onFocusedFlowerControlChange={setFocusedFlowerControl}
           onMemoryWalkComplete={handleMemoryWalkComplete}
+          onTriggerLetterOpen={handleTriggerLetterOpen}
+          onLetterOpenComplete={handleLetterOpenComplete}
           onWebGLFailure={handleWebGLFailure}
         />
       )}
@@ -518,10 +538,12 @@ export function CanExperiencePage({
         onProceedToLetter={handleProceedToLetter}
       />
 
-      {/* Scene 05 — Intimate Personal Letter over the Quiet Sunflower Clearing */}
+      {/* Scene 05 — Physical 3D Wax-Sealed Envelope & Tactile Handwritten Letter */}
       <LetterSceneOverlay
         phase={snapshot.phase}
+        letterStage={letterStage}
         reducedMotion={reducedMotion}
+        onTriggerOpen={handleTriggerLetterOpen}
         onContinueToQuestion={handleLetterComplete}
         onBackToMontage={handleBackToMontageFromLetter}
       />

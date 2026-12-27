@@ -1,84 +1,102 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { PERSONAL_LETTER } from "@/data/letter";
 import type { CanExperiencePhase } from "@/canExperience/canStateStore";
+import type { LetterStage } from "@/journey/components/LetterStationery3D";
 
 interface LetterSceneOverlayProps {
   phase: CanExperiencePhase;
+  letterStage: LetterStage;
   reducedMotion: boolean;
+  onTriggerOpen: () => void;
   onContinueToQuestion: () => void;
   onBackToMontage: () => void;
 }
 
 /**
- * Scene 05 — The Personal Letter.
- * - Opens over the quiet sunlit sunflower clearing as a warm folded cream envelope with
- *   a tactile botanical wax seal.
- * - Tapping "Open letter" or the seal smoothly unfolds the warm cream stationery.
- * - Reveals greeting, body paragraphs, and signature at a comfortable pace (never a slow
- *   typewriter), with instant tap-to-reveal-all and full semantic HTML accessibility.
- * - Clear "Continue" action hands off cleanly to the future Final Question scene.
+ * Splits a paragraph into natural sentence-length segments for a gentle,
+ * readable line-by-line ink reveal (comfortable pace, never a slow typewriter).
+ */
+function splitIntoRevealLines(paragraph: string): string[] {
+  const parts = paragraph.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g);
+  if (!parts || parts.length <= 1) return [paragraph];
+  return parts.map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * Prompt 2 — Tactile Physical Envelope Prompt + Aesthetic Handwritten Letter Layer.
+ *
+ * - `"sealed"`: Leaves the 3D wooden table, cream envelope, sunflower wax seal, fountain pen,
+ *   and loose petals completely unobstructed; displays only a quiet prompt ("Open when you're ready")
+ *   and an accessible open fallback for keyboard/touch users.
+ * - `"opening"`: Fades UI completely out while the 3D wax seal lifts, flap opens, letter slides
+ *   out & unfolds, and camera eases into the reading angle.
+ * - `"reading"`: Presents an editable, accessible HTML handwritten letter (`Caveat`, warm sepia ink)
+ *   on a custom deckled-edge cotton-fibre ivory sheet aligned naturally over the wooden table,
+ *   ending with the understated handwritten link "One last question →".
  */
 export function LetterSceneOverlay({
   phase,
+  letterStage,
   reducedMotion,
+  onTriggerOpen,
   onContinueToQuestion,
   onBackToMontage,
 }: LetterSceneOverlayProps) {
   const isLetterPhase = phase === "letter";
-  const visible = isLetterPhase;
-
-  const [isUnfolded, setIsUnfolded] = useState(false);
   const [revealDone, setRevealDone] = useState(false);
 
-  const envelopeRef = useRef<HTMLDivElement>(null);
+  const promptRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const revealItemsRef = useRef<(HTMLElement | null)[]>([]);
-  const continueRowRef = useRef<HTMLDivElement>(null);
+  const finalLinkRowRef = useRef<HTMLDivElement>(null);
   const revealTlRef = useRef<gsap.core.Timeline | null>(null);
 
-  // Reset to sealed folded envelope each time the visitor enters the letter scene
+  const paragraphLines = useMemo(
+    () => PERSONAL_LETTER.paragraphs.map(splitIntoRevealLines),
+    []
+  );
+
+  // Reset text reveal whenever leaving reading stage
   useEffect(() => {
-    if (isLetterPhase) {
-      setIsUnfolded(false);
+    if (!isLetterPhase || letterStage !== "reading") {
       setRevealDone(false);
     }
-  }, [isLetterPhase]);
+  }, [isLetterPhase, letterStage]);
 
-  // Calm entrance of the sealed cream envelope over the quiet clearing
+  // Soft entrance of the sealed-envelope instruction
   useEffect(() => {
-    if (!isLetterPhase || isUnfolded || !envelopeRef.current) return;
+    if (!isLetterPhase || letterStage !== "sealed" || !promptRef.current) return;
     if (reducedMotion) {
-      gsap.set(envelopeRef.current, { opacity: 1, y: 0, scale: 1 });
+      gsap.set(promptRef.current, { opacity: 1, y: 0 });
       return;
     }
     const tween = gsap.fromTo(
-      envelopeRef.current,
-      { opacity: 0, y: 18, scale: 0.96 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "power2.out" }
+      promptRef.current,
+      { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.85, delay: 0.2, ease: "power2.out" }
     );
     return () => {
       tween.kill();
     };
-  }, [isLetterPhase, isUnfolded, reducedMotion]);
+  }, [isLetterPhase, letterStage, reducedMotion]);
 
-  // Restrained paper unfolding + comfortable progressive paragraph reveal
+  // Natural paper settle + comfortable progressive line-by-line handwriting reveal
   useEffect(() => {
-    if (!isLetterPhase || !isUnfolded) return;
-
+    if (!isLetterPhase || letterStage !== "reading") return;
     const sheet = sheetRef.current;
     const items = revealItemsRef.current.filter(Boolean) as HTMLElement[];
-    const continueEl = continueRowRef.current;
+    const linkRow = finalLinkRowRef.current;
     if (!sheet) return;
 
     revealTlRef.current?.kill();
 
     if (reducedMotion) {
-      gsap.set(sheet, { opacity: 1, scaleY: 1, y: 0 });
-      gsap.set(items, { opacity: 1, y: 0 });
-      if (continueEl) gsap.set(continueEl, { opacity: 1, y: 0 });
+      gsap.set(sheet, { opacity: 1, y: 0, scale: 1 });
+      gsap.set(items, { opacity: 1, y: 0, clipPath: "inset(0 0% 0 0)" });
+      if (linkRow) gsap.set(linkRow, { opacity: 1, y: 0 });
       setRevealDone(true);
       return;
     }
@@ -90,105 +108,116 @@ export function LetterSceneOverlay({
     });
     revealTlRef.current = tl;
 
-    // 1. Unfold paper smoothly from the fold crease
+    // 1. Tactile paper sheet blends smoothly into the reading framing
     tl.fromTo(
       sheet,
-      { opacity: 0, scaleY: 0.84, y: 16 },
-      {
-        opacity: 1,
-        scaleY: 1,
-        y: 0,
-        duration: 0.72,
-        ease: "power2.out",
-      },
+      { opacity: 0, y: 12, scale: 0.975 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.56, ease: "power2.out" },
       0
     );
 
-    // 2. Comfortable staggered ink-settling reveal (greeting -> paragraphs -> signature)
+    // 2. Gentle ink-flow line-by-line reveal (left-to-right feather + subtle settle)
     tl.fromTo(
       items,
-      { opacity: 0, y: 9 },
+      { opacity: 0, y: 4, clipPath: "inset(0 18% 0 0)" },
       {
         opacity: 1,
         y: 0,
-        duration: 0.72,
-        stagger: PERSONAL_LETTER.paragraphStaggerSec,
+        clipPath: "inset(0 0% 0 0)",
+        duration: 0.56,
+        stagger: PERSONAL_LETTER.lineRevealStaggerSec,
         ease: "power2.out",
       },
-      0.38
+      0.26
     );
 
-    // 3. Calm Continue action fades in softly once the signature settles
-    if (continueEl) {
+    // 3. Understated handwritten "One last question →" settles quietly beneath the signature
+    if (linkRow) {
       tl.fromTo(
-        continueEl,
-        { opacity: 0, y: 8 },
-        { opacity: 1, y: 0, duration: 0.65, ease: "power2.out" },
-        "+=0.15"
+        linkRow,
+        { opacity: 0, y: 6 },
+        { opacity: 1, y: 0, duration: 0.55, ease: "power2.out" },
+        "+=0.14"
       );
     }
 
     return () => {
       tl.kill();
     };
-  }, [isLetterPhase, isUnfolded, reducedMotion]);
+  }, [isLetterPhase, letterStage, reducedMotion]);
 
-  const handleOpenLetter = useCallback(() => {
-    setIsUnfolded(true);
-  }, []);
-
-  /** Tap anywhere on the letter sheet to complete the progressive reveal immediately */
+  /** Instant tap-to-finish so the reader is never forced to wait */
   const handleRevealAll = useCallback(() => {
     if (revealDone) return;
     if (revealTlRef.current) {
       revealTlRef.current.progress(1);
     } else {
       const items = revealItemsRef.current.filter(Boolean) as HTMLElement[];
-      gsap.set(items, { opacity: 1, y: 0 });
-      if (continueRowRef.current) {
-        gsap.set(continueRowRef.current, { opacity: 1, y: 0 });
+      gsap.set(items, { opacity: 1, y: 0, clipPath: "inset(0 0% 0 0)" });
+      if (finalLinkRowRef.current) {
+        gsap.set(finalLinkRowRef.current, { opacity: 1, y: 0 });
       }
     }
     setRevealDone(true);
   }, [revealDone]);
 
-  // Keyboard support: Space/Enter opens sealed letter or completes reveal while reading
+  // Keyboard support: Enter / Space opens sealed envelope or completes handwriting reveal
   useEffect(() => {
     if (!isLetterPhase) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       const tag = document.activeElement?.tagName;
       if (tag === "BUTTON" || tag === "A") return;
-      if (!isUnfolded) {
+      if (letterStage === "sealed") {
         e.preventDefault();
-        handleOpenLetter();
-      } else if (!revealDone) {
+        onTriggerOpen();
+      } else if (letterStage === "reading" && !revealDone) {
         e.preventDefault();
         handleRevealAll();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isLetterPhase, isUnfolded, revealDone, handleOpenLetter, handleRevealAll]);
+  }, [isLetterPhase, letterStage, revealDone, onTriggerOpen, handleRevealAll]);
 
-  if (!visible) return null;
+  if (!isLetterPhase) return null;
 
-  const totalRevealSlots = 1 + PERSONAL_LETTER.paragraphs.length + 1; // greeting + paragraphs + signature
-  revealItemsRef.current.length = totalRevealSlots;
+  let slotCursor = 0;
+  const totalSlots =
+    1 + paragraphLines.reduce((acc, lines) => acc + lines.length, 0) + 1;
+  revealItemsRef.current.length = totalSlots;
 
   return (
     <div
       data-screen="personal-letter"
-      data-letter-unfolded={isUnfolded ? "true" : "false"}
+      data-letter-stage={letterStage}
+      data-letter-unfolded={letterStage === "reading" ? "true" : "false"}
       data-letter-revealed={revealDone ? "true" : "false"}
-      className="fixed inset-0 z-25 flex flex-col items-center justify-center px-4 sm:px-6"
+      className="pointer-events-none fixed inset-0 z-25 flex flex-col items-center justify-between px-4 sm:px-6"
       style={{
-        paddingTop: "max(calc(env(safe-area-inset-top, 0px) + 56px), 62px)",
-        paddingBottom: "max(calc(env(safe-area-inset-bottom, 0px) + 24px), 28px)",
-        background:
-          "radial-gradient(circle at 50% 48%, rgba(26, 18, 10, 0.1) 0%, rgba(18, 12, 7, 0.34) 100%)",
+        paddingTop: "max(calc(env(safe-area-inset-top, 0px) + 52px), 58px)",
+        paddingBottom: "max(calc(env(safe-area-inset-bottom, 0px) + 20px), 24px)",
       }}
     >
+      {/* Inline SVG definitions: subtle organic deckled paper edge clipPath & fine cotton grain */}
+      <svg aria-hidden="true" className="pointer-events-none fixed h-0 w-0">
+        <defs>
+          <clipPath id="deckled-paper-edge" clipPathUnits="objectBoundingBox">
+            <path d="M 0.008,0.006 Q 0.14,0.002 0.28,0.007 T 0.54,0.004 T 0.80,0.008 T 0.992,0.005 Q 0.997,0.16 0.993,0.32 T 0.996,0.64 T 0.992,0.88 L 0.994,0.993 Q 0.84,0.997 0.68,0.992 T 0.36,0.996 T 0.12,0.992 L 0.007,0.995 Q 0.003,0.82 0.008,0.66 T 0.004,0.36 T 0.008,0.14 Z" />
+          </clipPath>
+          <filter id="cotton-paper-grain" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.78"
+              numOctaves="3"
+              seed="14"
+              stitchTiles="stitch"
+            />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+        </defs>
+      </svg>
+
       {/* Discreet top-left back navigation inside top safe area */}
       <div
         className="pointer-events-none fixed inset-x-0 z-30 flex items-center justify-between px-4 sm:px-6"
@@ -199,7 +228,7 @@ export function LetterSceneOverlay({
         <button
           type="button"
           onClick={onBackToMontage}
-          aria-label="Return to montage finale"
+          aria-label="Return to previous view"
           className="can-focus-ring pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#fff4e0]/30 bg-[#1e150e]/42 px-4 text-[#fff6e6] transition-colors hover:border-[#fff4e0]/65 hover:bg-[#1e150e]/60"
         >
           <svg
@@ -221,194 +250,219 @@ export function LetterSceneOverlay({
         </button>
       </div>
 
-      {/* STATE 1: Sealed Folded Cream Paper Envelope + Botanical Wax Seal */}
-      {isLetterPhase && !isUnfolded && (
+      {/* ================================================================= */}
+      {/* STAGE 1 — SEALED 3D ENVELOPE PROMPT (3D table & seal stay clear)  */}
+      {/* ================================================================= */}
+      {letterStage === "sealed" && (
         <div
-          ref={envelopeRef}
-          className="relative flex w-full max-w-[360px] flex-col items-center opacity-0 sm:max-w-[400px]"
+          ref={promptRef}
+          className="mt-auto mb-3 flex flex-col items-center text-center opacity-0"
         >
-          <button
-            type="button"
-            onClick={handleOpenLetter}
-            aria-label={PERSONAL_LETTER.openButtonLabel}
-            className="can-focus-ring group relative flex w-full cursor-pointer flex-col items-center overflow-hidden border border-[#d8c7ab] px-7 pt-12 pb-10 text-center shadow-[0_26px_68px_rgba(18,12,6,0.46)] transition-transform duration-300 hover:-translate-y-0.5 active:translate-y-0"
+          <p
+            className="font-display text-[24px] italic text-[#fff8eb] sm:text-[27px]"
             style={{
-              borderRadius: "3px",
-              background:
-                "linear-gradient(160deg, #faf4e7 0%, #f4ead6 56%, #ebe0c8 100%)",
+              textShadow:
+                "0 2px 18px rgba(18, 11, 5, 0.92), 0 1px 5px rgba(18, 11, 5, 0.85)",
             }}
           >
-            {/* Subtle folded envelope top-flap V crease */}
-            <svg
-              viewBox="0 0 400 132"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[112px] w-full"
-            >
-              <polygon
-                points="0,0 400,0 200,118"
-                fill="#efe2c9"
-                fillOpacity="0.62"
-              />
-              <polyline
-                points="0,0 200,118 400,0"
-                fill="none"
-                stroke="#cbb796"
-                strokeWidth="1.35"
-              />
-            </svg>
+            {PERSONAL_LETTER.envelopePrompt}
+          </p>
 
-            {/* Tactile matte terracotta-amber botanical wax seal at the flap apex */}
-            <span
-              aria-hidden="true"
-              className="relative z-10 mt-10 flex h-14 w-14 items-center justify-center rounded-full border border-[#c9875d]/55 shadow-[0_6px_18px_rgba(74,34,18,0.34),inset_0_1px_2px_rgba(255,222,190,0.42)] transition-transform duration-300 group-hover:scale-105"
-              style={{
-                background:
-                  "radial-gradient(circle at 36% 32%, #bc714c 0%, #985035 58%, #773a24 100%)",
-              }}
-            >
-              {/* Minimal embossed sunflower rosette */}
-              <svg
-                viewBox="0 0 28 28"
-                className="h-6 w-6 text-[#f5dec0]/85"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-              >
-                <circle cx="14" cy="14" r="4.2" />
-                <path d="M14 4.2v3M14 20.8v3M4.2 14h3M20.8 14h3M7.1 7.1l2.1 2.1M18.8 18.8l2.1 2.1M20.9 7.1l-2.1 2.1M9.2 18.8l-2.1 2.1" />
-              </svg>
-            </span>
-
-            <p className="mt-6 font-display text-[23px] italic text-[#3b291c]">
-              {PERSONAL_LETTER.envelopeLabel}
-            </p>
-
-            <span className="mt-4 inline-flex min-h-[44px] items-center gap-2 border-b border-[#6e513b]/55 px-2 pb-1 font-sans text-[10.5px] font-medium uppercase tracking-[0.26em] text-[#4a3423] transition-colors group-hover:border-[#3b291c] group-hover:text-[#2a1c12]">
-              {PERSONAL_LETTER.openButtonLabel}
+          <button
+            type="button"
+            onClick={onTriggerOpen}
+            aria-label={PERSONAL_LETTER.openButtonLabel}
+            className="can-focus-ring pointer-events-auto mt-2 inline-flex min-h-[44px] cursor-pointer items-center gap-2 px-4 font-sans text-[10.5px] uppercase tracking-[0.26em] text-[#fdeac7] transition-opacity hover:text-[#ffffff]"
+            style={{
+              textShadow: "0 2px 14px rgba(16, 10, 5, 0.92)",
+            }}
+          >
+            <span className="border-b border-[#fdeac7]/55 pb-0.5">
+              Tap the wax seal to open
             </span>
           </button>
         </div>
       )}
 
-      {/* STATE 2: Unfolded Warm Cream Stationery Letter */}
-      {isLetterPhase && isUnfolded && (
-        <article
-          ref={sheetRef}
-          aria-label="Personal letter"
-          onClick={!revealDone ? handleRevealAll : undefined}
-          className={`relative flex max-h-[calc(100dvh-112px)] w-full max-w-[540px] flex-col overflow-y-auto border border-[#d8c7ab] px-6 py-6 shadow-[0_28px_76px_rgba(16,11,6,0.52)] sm:px-9 sm:py-7 ${
-            !revealDone ? "cursor-pointer" : ""
-          }`}
-          style={{
-            borderRadius: "3px",
-            transformOrigin: "center top",
-            background:
-              "linear-gradient(165deg, #fbf6ea 0%, #f6eedc 55%, #efe3cc 100%)",
-          }}
-        >
-          {/* Soft warm sunlit corner highlight (never competes with ink legibility) */}
+      {/* ================================================================= */}
+      {/* STAGE 3 — PHYSICAL DECKLED IVORY PAPER + HANDWRITTEN HTML LAYER   */}
+      {/* ================================================================= */}
+      {letterStage === "reading" && (
+        <div className="pointer-events-none my-auto flex w-full items-center justify-center">
+          {/* Outer wrapper carries the soft natural tabletop contact shadow */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
+            className="pointer-events-auto relative w-full max-w-[440px] sm:max-w-[495px]"
             style={{
-              background:
-                "radial-gradient(circle at 88% 8%, rgba(255, 228, 168, 0.24) 0%, rgba(255, 228, 168, 0) 48%)",
+              filter:
+                "drop-shadow(0 14px 28px rgba(24, 13, 6, 0.34)) drop-shadow(0 2px 5px rgba(24, 13, 6, 0.22))",
             }}
-          />
-
-          {/* Subtle horizontal paper fold crease echo */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-1/2 h-[1px] bg-[#cbb796]/30"
-          />
-
-          <div className="relative z-10 mx-auto w-full max-w-[46ch]">
-            {/* Greeting accent (refined serif italic — legible, never messy cursive) */}
-            <h2
-              ref={(el) => {
-                revealItemsRef.current[0] = el;
+          >
+            <article
+              ref={sheetRef}
+              aria-label="Handwritten personal letter"
+              onClick={!revealDone ? handleRevealAll : undefined}
+              className={`relative max-h-[calc(100dvh-106px)] w-full overflow-y-auto px-6 py-6 sm:px-9 sm:py-7 ${
+                !revealDone ? "cursor-pointer" : ""
+              }`}
+              style={{
+                clipPath: "url(#deckled-paper-edge)",
+                background:
+                  "linear-gradient(158deg, #f8f0df 0%, #f3e7cf 54%, #eadac0 100%)",
               }}
-              className="font-display text-[26px] italic font-normal text-[#3a2517] opacity-0 sm:text-[30px]"
             >
-              {PERSONAL_LETTER.greeting}
-            </h2>
+              {/* Tactile cotton-fibre paper grain overlay */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-[0.075] mix-blend-multiply"
+                style={{ filter: "url(#cotton-paper-grain)" }}
+              />
 
-            {/* Main letter body — high-contrast warm espresso ink, generous leading */}
-            <div className="mt-5 space-y-4 sm:mt-6 sm:space-y-4.5">
-              {PERSONAL_LETTER.paragraphs.map((para, idx) => (
-                <p
-                  key={idx}
-                  ref={(el) => {
-                    revealItemsRef.current[idx + 1] = el;
-                  }}
-                  className="font-sans text-[15px] leading-[1.78] text-[#2b1f16] opacity-0 sm:text-[16px]"
-                >
-                  {para}
-                </p>
-              ))}
-            </div>
+              {/* Warm golden-hour side light falling softly across the stationery from upper left */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(ellipse at 12% 10%, rgba(255, 232, 182, 0.34) 0%, rgba(255, 232, 182, 0) 56%), radial-gradient(ellipse at 92% 94%, rgba(138, 102, 66, 0.14) 0%, rgba(138, 102, 66, 0) 55%)",
+                }}
+              />
 
-            {/* Sincere closing signature */}
-            <p
-              ref={(el) => {
-                revealItemsRef.current[PERSONAL_LETTER.paragraphs.length + 1] = el;
-              }}
-              className="font-display mt-6 text-[23px] italic text-[#3a2517] opacity-0 sm:mt-7 sm:text-[26px]"
-            >
-              {PERSONAL_LETTER.signature}
-            </p>
+              {/* Subtle natural horizontal fold crease where the paper unfolded */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-1/2 h-[2px]"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(146, 118, 84, 0.16) 0%, rgba(255, 250, 238, 0.34) 100%)",
+                }}
+              />
 
-            {/* Tap-to-reveal-all helper while progressive reveal is running */}
-            {!revealDone && (
-              <div className="mt-5 flex justify-end">
+              {/* Optional real owner handwriting scan replacement if configured later */}
+              {PERSONAL_LETTER.handwrittenScanSrc ? (
+                <div className="relative z-10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={PERSONAL_LETTER.handwrittenScanSrc}
+                    alt={
+                      PERSONAL_LETTER.handwrittenScanAlt ??
+                      "Handwritten personal letter"
+                    }
+                    className="h-auto w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="relative z-10 mx-auto w-full max-w-[38ch] text-[#3a2617]">
+                  {/* Handwritten Greeting */}
+                  <h2
+                    ref={(el) => {
+                      revealItemsRef.current[slotCursor++] = el;
+                    }}
+                    className="font-handwriting text-[28px] leading-tight font-medium text-[#3c2616] opacity-0 sm:text-[31px]"
+                    style={{ transform: "rotate(-0.4deg)" }}
+                  >
+                    {PERSONAL_LETTER.greeting}
+                  </h2>
+
+                  {/* Handwritten Body Paragraphs — natural warm brown ink, generous line height */}
+                  <div className="mt-3.5 space-y-3.5 sm:mt-4 sm:space-y-4">
+                    {paragraphLines.map((lines, pIdx) => (
+                      <p
+                        key={pIdx}
+                        className="font-handwriting text-[21.5px] leading-[1.46] font-normal text-[#3b2819] sm:text-[23.5px] sm:leading-[1.48]"
+                        style={{
+                          transform:
+                            pIdx % 2 === 0 ? "rotate(-0.18deg)" : "rotate(0.14deg)",
+                        }}
+                      >
+                        {lines.map((line, lIdx) => {
+                          const mySlot = slotCursor++;
+                          return (
+                            <span
+                              key={lIdx}
+                              ref={(el) => {
+                                revealItemsRef.current[mySlot] = el;
+                              }}
+                              className="inline-block opacity-0"
+                            >
+                              {line}
+                              {lIdx < lines.length - 1 ? "\u00A0" : ""}
+                            </span>
+                          );
+                        })}
+                      </p>
+                    ))}
+                  </div>
+
+                  {/* Closing Handwritten Signature */}
+                  <p
+                    ref={(el) => {
+                      revealItemsRef.current[slotCursor++] = el;
+                    }}
+                    className="font-handwriting mt-5 text-[25px] leading-snug font-medium text-[#3c2616] opacity-0 sm:mt-6 sm:text-[28px]"
+                    style={{ transform: "rotate(-0.5deg)" }}
+                  >
+                    {PERSONAL_LETTER.signature}
+                  </p>
+                </div>
+              )}
+
+              {/* Instant skip / read-all control while progressive handwriting reveal runs */}
+              {!revealDone && !PERSONAL_LETTER.handwrittenScanSrc && (
+                <div className="relative z-10 mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRevealAll();
+                    }}
+                    className="can-focus-ring min-h-[40px] cursor-pointer px-2 font-sans text-[9.5px] uppercase tracking-[0.22em] text-[#7c6148] transition-colors hover:text-[#3b2819]"
+                  >
+                    Tap to read all
+                  </button>
+                </div>
+              )}
+
+              {/* Understated Handwritten Ink-Stroke Link -> Final Question Scene */}
+              <div
+                ref={finalLinkRowRef}
+                className={`relative z-10 mt-4 flex justify-end pt-2 ${
+                  revealDone || PERSONAL_LETTER.handwrittenScanSrc
+                    ? "opacity-100"
+                    : "pointer-events-none opacity-0"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleRevealAll();
+                    onContinueToQuestion();
                   }}
-                  className="can-focus-ring min-h-[40px] cursor-pointer px-2 font-sans text-[10px] uppercase tracking-[0.22em] text-[#7b6047] transition-colors hover:text-[#3a2517]"
+                  aria-label="Continue to one last question"
+                  className="can-focus-ring group inline-flex min-h-[44px] cursor-pointer flex-col items-end justify-center px-1.5 py-1 text-right text-[#462d1b] transition-colors hover:text-[#23140b]"
                 >
-                  Tap to read all
+                  <span className="font-handwriting text-[23px] leading-none font-medium tracking-[0.01em] sm:text-[25px]">
+                    {PERSONAL_LETTER.finalQuestionLinkLabel}
+                  </span>
+                  {/* Delicate hand-drawn ink underline stroke (never a generic pill CTA) */}
+                  <svg
+                    viewBox="0 0 160 8"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="mt-1 h-[6px] w-[144px] text-[#6d4b31]/70 transition-all duration-300 group-hover:w-[154px] group-hover:text-[#3c2414]"
+                  >
+                    <path
+                      d="M 2 5.2 Q 46 2.1, 96 4.4 T 158 3.2"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </button>
               </div>
-            )}
-
-            {/* Clear accessible Continue action leading to the Final Question scene */}
-            <div
-              ref={continueRowRef}
-              className={`mt-5 flex items-center justify-end border-t border-[#d6c4a7]/70 pt-4 ${
-                revealDone ? "opacity-100" : "pointer-events-none opacity-0"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onContinueToQuestion();
-                }}
-                aria-label={`${PERSONAL_LETTER.continueButtonLabel} to the final question`}
-                className="can-focus-ring group inline-flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[2px] border border-[#3a2517]/80 bg-[#3a2517] px-6 py-2.5 font-sans text-[11px] font-medium uppercase tracking-[0.24em] text-[#faf4e8] transition-colors hover:bg-[#2a1a10]"
-              >
-                <span>{PERSONAL_LETTER.continueButtonLabel}</span>
-                <svg
-                  viewBox="0 0 16 10"
-                  className="h-2.5 w-4 transition-transform duration-300 group-hover:translate-x-1"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.35"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M1 5h13" />
-                  <path d="M10 1.5L14 5l-4 3.5" />
-                </svg>
-              </button>
-            </div>
+            </article>
           </div>
-        </article>
+        </div>
       )}
     </div>
   );

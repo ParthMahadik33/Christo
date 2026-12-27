@@ -219,12 +219,91 @@ export function isInsideWalkClearance(x: number, z: number): boolean {
     }
   }
 
+  // 5. Quiet sunlit writing-table clearing beyond the memory walk (x = 0, z = -30.5)
+  //    Keeps table & immediate foreground clear while lush sunflowers surround & frame the horizon
+  const ldx = x - LETTER_CLEARING_CONFIG.tableX;
+  const ldz = z - LETTER_CLEARING_CONFIG.tableZ;
+  if (ldx * ldx + ldz * ldz < LETTER_CLEARING_CONFIG.clearingRadius * LETTER_CLEARING_CONFIG.clearingRadius) {
+    return true;
+  }
+
   // Keep references to legacy manifest arrays tree-shake-safe if unused
   void PHOTO_MEMORIES;
   void VIDEO_MEMORIES;
   void distSqToSegment2D;
 
   return false;
+}
+
+/**
+ * Quiet sunlit clearing inside the existing sunflower field hosting the rustic wooden
+ * writing table, wax-sealed envelope, fountain pen, and unfolding handwritten letter.
+ */
+export const LETTER_CLEARING_CONFIG = {
+  tableX: 0.0,
+  tableZ: -30.5,
+  tableHeight: 0.78,
+  clearingRadius: 2.35,
+} as const;
+
+/**
+ * Computes the editorial 3D camera pose for the Physical Envelope & Handwritten Letter scene:
+ * - `"sealed"`: intimate ~38-deg editorial close-up showing the rustic wooden table, wax-sealed
+ *   cream envelope, fountain pen, loose sunflower petals, and sunlit sunflowers swaying behind.
+ * - `"reading"`: calm, comfortable reading composition slightly closer over the unfolded paper
+ *   with warm wood & sunflower meadow framing the periphery.
+ */
+export function computeLetterTableCameraPose(
+  stage: "sealed" | "opening" | "reading",
+  isPortrait: boolean
+): {
+  px: number;
+  py: number;
+  pz: number;
+  lx: number;
+  ly: number;
+  lz: number;
+  fov: number;
+} {
+  const tx = LETTER_CLEARING_CONFIG.tableX;
+  const tz = LETTER_CLEARING_CONFIG.tableZ;
+  const groundY = getWalkTerrainHeight(tx, tz);
+  const topY = groundY + LETTER_CLEARING_CONFIG.tableHeight;
+
+  if (stage === "sealed") {
+    return {
+      px: tx + (isPortrait ? 0.02 : 0.04),
+      py: topY + (isPortrait ? 0.36 : 0.3),
+      pz: tz + (isPortrait ? 0.86 : 0.74),
+      lx: tx,
+      ly: topY + (isPortrait ? 0.12 : 0.09),
+      lz: tz - (isPortrait ? 0.16 : 0.12),
+      fov: isPortrait ? 42 : 36,
+    };
+  }
+
+  if (stage === "opening") {
+    return {
+      px: tx + 0.01,
+      py: topY + (isPortrait ? 0.62 : 0.54),
+      pz: tz + (isPortrait ? 0.68 : 0.6),
+      lx: tx,
+      ly: topY + 0.05,
+      lz: tz - 0.04,
+      fov: isPortrait ? 40 : 35,
+    };
+  }
+
+  // Comfortable reading framing over the unfolded ivory letter on the wooden tabletop
+  return {
+    px: tx,
+    py: topY + (isPortrait ? 0.84 : 0.72),
+    pz: tz + (isPortrait ? 0.48 : 0.44),
+    lx: tx,
+    ly: topY + 0.03,
+    lz: tz - 0.04,
+    fov: isPortrait ? 39 : 35,
+  };
 }
 
 /**

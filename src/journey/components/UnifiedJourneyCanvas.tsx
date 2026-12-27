@@ -20,6 +20,7 @@ import {
 import { canAudio } from "@/canExperience/canAudio";
 import {
   FIELD_ENTRY_CONFIG,
+  computeLetterTableCameraPose,
   computeMemoryFlowerFocusPose,
   easeFieldWalkToSettle,
   easeGalaxyExitToWalk,
@@ -44,6 +45,7 @@ import {
 import { TransitionPetals } from "@/journey/components/TransitionPetals";
 import { MontageAtmosphere3D } from "@/journey/components/MontageAtmosphere3D";
 import type { FocusedFlowerPlaybackControl } from "@/journey/components/MemorySunflowers3D";
+import type { LetterStage } from "@/journey/components/LetterStationery3D";
 import {
   SunflowerUniverseLayer,
   type SunflowerCameraPose,
@@ -55,6 +57,7 @@ export interface UnifiedJourneyCanvasProps {
   phase: CanExperiencePhase;
   focusedMemoryFlowerId: string | null;
   memoryWalkPaused: boolean;
+  letterStage: LetterStage;
   finalResponseId: FinalResponseChoiceId | null;
   montageProgressRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
@@ -70,6 +73,8 @@ export interface UnifiedJourneyCanvasProps {
   onSelectMemoryFlower: (id: string) => void;
   onFocusedFlowerControlChange: (ctrl: FocusedFlowerPlaybackControl | null) => void;
   onMemoryWalkComplete: () => void;
+  onTriggerLetterOpen: () => void;
+  onLetterOpenComplete: () => void;
   onWebGLFailure: () => void;
 }
 
@@ -83,6 +88,7 @@ interface UnifiedInnerProps {
   phase: CanExperiencePhase;
   focusedMemoryFlowerId: string | null;
   memoryWalkPaused: boolean;
+  letterStage: LetterStage;
   finalResponseId: FinalResponseChoiceId | null;
   montageProgressRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
@@ -101,6 +107,8 @@ interface UnifiedInnerProps {
   onSelectMemoryFlower: (id: string) => void;
   onFocusedFlowerControlChange: (ctrl: FocusedFlowerPlaybackControl | null) => void;
   onMemoryWalkComplete: () => void;
+  onTriggerLetterOpen: () => void;
+  onLetterOpenComplete: () => void;
 }
 
 function StudioAirMotes({
@@ -188,6 +196,7 @@ function UnifiedInner({
   phase,
   focusedMemoryFlowerId,
   memoryWalkPaused,
+  letterStage,
   finalResponseId,
   montageProgressRef,
   reducedMotion,
@@ -206,6 +215,8 @@ function UnifiedInner({
   onSelectMemoryFlower,
   onFocusedFlowerControlChange,
   onMemoryWalkComplete,
+  onTriggerLetterOpen,
+  onLetterOpenComplete,
 }: UnifiedInnerProps) {
   const { camera, scene, size } = useThree();
   const isPortrait = size.height >= size.width;
@@ -966,10 +977,11 @@ function UnifiedInner({
     lookControlRef,
   ]);
 
-  // Gently settle & hold existing sunflower lighting at warm Golden Hour during Final Question & Response
+  // Gently settle & hold existing sunflower lighting at warm Golden Hour during Letter, Final Question & Response
   useEffect(() => {
-    const isFinal = phase === "final_question" || phase === "response";
-    sharedSceneClock.setGoldenHourLock(isFinal);
+    const isGoldenMoment =
+      phase === "letter" || phase === "final_question" || phase === "response";
+    sharedSceneClock.setGoldenHourLock(isGoldenMoment);
     return () => {
       sharedSceneClock.setGoldenHourLock(false);
     };
@@ -1106,36 +1118,22 @@ function UnifiedInner({
       }
     }
 
-    // PHASE F — Quiet Sunflower Clearing framing for the Personal Letter
+    // PHASE F — Quiet Sunflower Clearing & Rustic Wooden Writing Table for the Physical Letter
     if (phase === "letter") {
-      const targetX = 0;
-      const targetZ = -9.6;
-      const gY = getWalkTerrainHeight(targetX, targetZ);
-      const targetY = gY + (isPortrait ? 1.52 : 1.48);
-      const lookZ = -25.0;
-      const lookY = getWalkTerrainHeight(0, lookZ) + 1.62;
-      const targetFov = isPortrait ? 46 : 40;
-
+      const targetPose = computeLetterTableCameraPose(letterStage, isPortrait);
       if (!settledCameraPoseRef.current) {
-        settledCameraPoseRef.current = {
-          px: targetX,
-          py: targetY,
-          pz: targetZ,
-          lx: 0,
-          ly: lookY,
-          lz: lookZ,
-          fov: targetFov,
-        };
+        settledCameraPoseRef.current = { ...targetPose };
       } else {
-        const k = 1 - Math.exp(-dt * 2.4);
+        const speed = reducedMotion ? 10 : letterStage === "sealed" ? 2.6 : 3.2;
+        const k = 1 - Math.exp(-dt * speed);
         const cur = settledCameraPoseRef.current;
-        cur.px += (targetX - cur.px) * k;
-        cur.py += (targetY - cur.py) * k;
-        cur.pz += (targetZ - cur.pz) * k;
-        cur.lx += (0 - cur.lx) * k;
-        cur.ly += (lookY - cur.ly) * k;
-        cur.lz += (lookZ - cur.lz) * k;
-        cur.fov += (targetFov - cur.fov) * k;
+        cur.px += (targetPose.px - cur.px) * k;
+        cur.py += (targetPose.py - cur.py) * k;
+        cur.pz += (targetPose.pz - cur.pz) * k;
+        cur.lx += (targetPose.lx - cur.lx) * k;
+        cur.ly += (targetPose.ly - cur.ly) * k;
+        cur.lz += (targetPose.lz - cur.lz) * k;
+        cur.fov += (targetPose.fov - cur.fov) * k;
       }
     }
 
@@ -1411,6 +1409,10 @@ function UnifiedInner({
             focusedMemoryFlowerId={focusedMemoryFlowerId}
             onSelectMemoryFlower={onSelectMemoryFlower}
             onFocusedFlowerControlChange={onFocusedFlowerControlChange}
+            showLetterStationery={phase === "letter"}
+            letterStage={letterStage}
+            onTriggerLetterOpen={onTriggerLetterOpen}
+            onLetterOpenComplete={onLetterOpenComplete}
             tier={tier}
             reducedMotion={reducedMotion}
           />
@@ -1424,7 +1426,6 @@ function UnifiedInner({
             visible={
               phase === "montage" ||
               phase === "montage_settled" ||
-              phase === "letter" ||
               (phase === "response" && finalResponseId === "yes")
             }
             montageProgressRef={montageProgressRef}
@@ -1441,6 +1442,7 @@ export default function UnifiedJourneyCanvas({
   phase,
   focusedMemoryFlowerId,
   memoryWalkPaused,
+  letterStage,
   finalResponseId,
   montageProgressRef,
   reducedMotion,
@@ -1456,6 +1458,8 @@ export default function UnifiedJourneyCanvas({
   onSelectMemoryFlower,
   onFocusedFlowerControlChange,
   onMemoryWalkComplete,
+  onTriggerLetterOpen,
+  onLetterOpenComplete,
   onWebGLFailure,
 }: UnifiedJourneyCanvasProps) {
   const [tier, setTier] = useState<QualityTier>("high");
@@ -1580,6 +1584,7 @@ export default function UnifiedJourneyCanvas({
             phase={phase}
             focusedMemoryFlowerId={focusedMemoryFlowerId}
             memoryWalkPaused={memoryWalkPaused}
+            letterStage={letterStage}
             finalResponseId={finalResponseId}
             montageProgressRef={montageProgressRef}
             reducedMotion={reducedMotion}
@@ -1598,6 +1603,8 @@ export default function UnifiedJourneyCanvas({
             onSelectMemoryFlower={onSelectMemoryFlower}
             onFocusedFlowerControlChange={onFocusedFlowerControlChange}
             onMemoryWalkComplete={onMemoryWalkComplete}
+            onTriggerLetterOpen={onTriggerLetterOpen}
+            onLetterOpenComplete={onLetterOpenComplete}
           />
         </Suspense>
       </Canvas>

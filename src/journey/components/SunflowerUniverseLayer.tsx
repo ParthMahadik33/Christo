@@ -26,6 +26,10 @@ import {
   MemorySunflowers3D,
   type FocusedFlowerPlaybackControl,
 } from "@/journey/components/MemorySunflowers3D";
+import {
+  LetterStationery3D,
+  type LetterStage,
+} from "@/journey/components/LetterStationery3D";
 
 export interface SunflowerCameraPose {
   px: number;
@@ -62,6 +66,11 @@ interface SunflowerUniverseLayerProps {
   focusedMemoryFlowerId?: string | null;
   onSelectMemoryFlower?: (id: string) => void;
   onFocusedFlowerControlChange?: (ctrl: FocusedFlowerPlaybackControl | null) => void;
+  /** Physical 3D Letter Stationery Table in quiet clearing (Prompt 2) */
+  showLetterStationery?: boolean;
+  letterStage?: LetterStage;
+  onTriggerLetterOpen?: () => void;
+  onLetterOpenComplete?: () => void;
   tier: QualityTier;
   reducedMotion: boolean;
   onPreloaded?: () => void;
@@ -82,6 +91,10 @@ export function SunflowerUniverseLayer({
   focusedMemoryFlowerId = null,
   onSelectMemoryFlower,
   onFocusedFlowerControlChange,
+  showLetterStationery = false,
+  letterStage = "sealed",
+  onTriggerLetterOpen,
+  onLetterOpenComplete,
   tier,
   reducedMotion,
   onPreloaded,
@@ -351,7 +364,7 @@ export function SunflowerUniverseLayer({
         arrivedStartRef.current = now;
       }
       const easeIn = Math.min(1, (now - arrivedStartRef.current) / 2400);
-      const focusDamp = focusedMemoryFlowerId ? 0.08 : 1.0;
+      const focusDamp = focusedMemoryFlowerId || showLetterStationery ? 0.08 : 1.0;
       const driftScale = (reducedMotion ? 0.08 : 1.0) * easeIn * focusDamp;
       const tDrift = ((now - arrivedStartRef.current) / 1000) * SCENE_01_CONFIG.camera.driftSpeed;
       const dx = Math.sin(tDrift) * (SCENE_01_CONFIG.camera.driftX * 0.45) * driftScale;
@@ -467,6 +480,17 @@ export function SunflowerUniverseLayer({
           tier={tier}
           onSelectFlower={onSelectMemoryFlower}
           onFocusedControlChange={onFocusedFlowerControlChange}
+        />
+      )}
+
+      {showLetterStationery && onTriggerLetterOpen && onLetterOpenComplete && (
+        <LetterStationery3D
+          visible={showLetterStationery}
+          stage={letterStage}
+          reducedMotion={reducedMotion}
+          petalMaterial={sunflowerMaterials.petal}
+          onTriggerOpen={onTriggerLetterOpen}
+          onOpenAnimationComplete={onLetterOpenComplete}
         />
       )}
 
