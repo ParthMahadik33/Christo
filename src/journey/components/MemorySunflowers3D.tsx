@@ -184,9 +184,9 @@ function createCircularMemoryMaterial(
         // Subtle warm golden-hour cohesion & delicate inner petal-rim catchlight (never neon)
         float innerRim = smoothstep(0.36, 0.465, r) * smoothstep(0.50, 0.455, r);
         float edgeVignette = smoothstep(0.50, 0.34, r);
-        vec3 col = mediaCol * (0.92 + 0.08 * uFocusBoost);
-        col = mix(col * vec3(0.46, 0.31, 0.18), col, 0.58 + 0.42 * edgeVignette);
-        col += uSunColor * innerRim * (0.12 + 0.08 * uFocusBoost);
+        vec3 col = mediaCol * (0.96 + 0.08 * uFocusBoost);
+        col = mix(col * vec3(0.55, 0.40, 0.25), col, 0.72 + 0.28 * edgeVignette);
+        col += uSunColor * innerRim * (0.10 + 0.08 * uFocusBoost);
 
         // Smooth organic circular feathering into the surrounding dark seed disk
         // (Media textures are sampled directly in sRGB so colors stay rich & true without double-gamma)

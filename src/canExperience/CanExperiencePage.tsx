@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { CAN_SCENE_CONFIG } from "@/config/canSceneConfig";
-import { canStateStore } from "@/canExperience/canStateStore";
+import { canStateStore, isInSunflowerField } from "@/canExperience/canStateStore";
 import { canAudio } from "@/canExperience/canAudio";
 import { CanLoader } from "@/canExperience/components/CanLoader";
 import { CanOverlay } from "@/canExperience/components/CanOverlay";
@@ -302,9 +302,10 @@ export function CanExperiencePage({
     canStateStore.startJourney();
   }, [onCanOpened]);
 
-  /** Triggered when the galaxy exit reaches the sunflower meadow threshold -> begins guided field walk */
+  /** Triggered when the galaxy exit reaches the sunflower meadow threshold -> begins guided field walk + Mulaqat song */
   const handleJourneyComplete = useCallback(() => {
     canStateStore.enterSunflowerUniverse();
+    canAudio.startDestinationMusic();
     onEnteredSunflowerUniverse?.();
   }, [onEnteredSunflowerUniverse]);
 
@@ -316,6 +317,8 @@ export function CanExperiencePage({
 
   /** Triggered when the visitor activates the settled Explore affordance */
   const handleExploreBegin = useCallback(() => {
+    canAudio.unlock();
+    canAudio.ensureDestinationMusicPlaying();
     setWalkCompleted(false);
     canStateStore.beginFieldExploration();
     onExploreBegin?.();
@@ -323,6 +326,7 @@ export function CanExperiencePage({
 
   const handleSelectMemoryFlower = useCallback((id: string) => {
     canAudio.unlock();
+    canAudio.ensureDestinationMusicPlaying();
     canStateStore.focusMemoryFlower(id);
   }, []);
 
@@ -392,6 +396,10 @@ export function CanExperiencePage({
   const handleToggleMute = useCallback(() => {
     const nextMuted = canStateStore.toggleMute();
     canAudio.setMuted(nextMuted);
+    if (!nextMuted && isInSunflowerField(canStateStore.getSnapshot().phase)) {
+      canAudio.unlock();
+      canAudio.ensureDestinationMusicPlaying();
+    }
   }, []);
 
   const handleRestart = useCallback(() => {

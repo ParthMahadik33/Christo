@@ -206,15 +206,25 @@ export function isInsideWalkClearance(x: number, z: number): boolean {
     }
   }
 
-  // 4. Natural breathing pocket around each Memory Sunflower so normal flowers surround
-  //    it organically without clipping through its circular video disk or petals
+  // 4. Natural breathing pocket around each Memory Sunflower AND its front viewing lens
+  //    so normal flowers surround it organically without clipping its disk or blocking focus close-ups
   const enabledFlowers = getEnabledMemoryFlowers();
   for (let i = 0; i < enabledFlowers.length; i++) {
     const mf = enabledFlowers[i];
+    const s = mf.scale ?? 1.25;
     const dx = x - mf.position[0];
     const dz = z - mf.position[2];
-    const r = 0.94 * (mf.scale ?? 1.25);
+    const r = 0.96 * s;
     if (dx * dx + dz * dz < r * r) {
+      return true;
+    }
+    // Keep front viewing corridor between flower face and focus camera free of stray petals
+    const rotY = mf.rotation?.[1] ?? 0;
+    const camX = mf.position[0] + Math.sin(rotY) * (1.85 * s);
+    const camZ = mf.position[2] + Math.cos(rotY) * (1.85 * s);
+    const cdx = x - camX;
+    const cdz = z - camZ;
+    if (cdx * cdx + cdz * cdz < 0.92 * 0.92) {
       return true;
     }
   }

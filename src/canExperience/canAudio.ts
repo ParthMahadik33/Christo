@@ -22,6 +22,7 @@ class CanAudioController {
     maahiVe: AUDIO_TRACK_CONFIG.maahiVe,
   };
   private trackEls: Partial<Record<AudioTrackKey, HTMLAudioElement>> = {};
+  private primedTracks: Partial<Record<AudioTrackKey, boolean>> = {};
   private currentTrackKey: AudioTrackKey | null = null;
   private fadeRafId: number | null = null;
   private activeNodes: AudioNode[] = [];
@@ -44,6 +45,45 @@ class CanAudioController {
     }
     if (this.ctx.state === "suspended") {
       void this.ctx.resume();
+    }
+    // Silently prime the Mulaqat HTMLAudioElement inside the user's tap gesture
+    // so iOS Safari allows smooth playback when the camera enters the sunflower field later
+    this.primeTrack("mulaqat");
+  }
+
+  private primeTrack(key: AudioTrackKey): void {
+    if (typeof window === "undefined") return;
+    const url = this.trackUrls[key];
+    if (!url || this.primedTracks[key]) return;
+    this.primedTracks[key] = true;
+    try {
+      let el = this.trackEls[key];
+      if (!el) {
+        el = new Audio(url);
+        el.loop = true;
+        el.preload = "auto";
+        this.trackEls[key] = el;
+      }
+      if (!el.paused) return;
+      el.muted = true;
+      el.volume = 0;
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        void playPromise
+          .then(() => {
+            if (this.currentTrackKey !== key) {
+              el!.pause();
+              el!.currentTime = 0;
+            }
+            el!.muted = this.muted;
+          })
+          .catch(() => {
+            this.primedTracks[key] = false;
+            el!.muted = this.muted;
+          });
+      }
+    } catch {
+      this.primedTracks[key] = false;
     }
   }
 
@@ -316,21 +356,40 @@ class CanAudioController {
     }
   }
 
-  /** Crossfades in optional licensed `mulaqat` track when entering the Sunflower Universe */
+  /** Crossfades in the `mulaqat` soundtrack when entering the Sunflower Universe */
   public startDestinationMusic(): void {
-    this.crossfadeToTrack("mulaqat", 2400);
+    this.crossfadeToTrack("mulaqat", 2600);
+  }
+
+  /** Starts `mulaqat` gently if not already playing (useful after unmute or direct field entry) */
+  public ensureDestinationMusicPlaying(): void {
+    if (this.muted || this.musicPaused) return;
+    const activeEl = this.trackEls.mulaqat;
+    if (this.currentTrackKey === "mulaqat" && activeEl && !activeEl.paused) {
+      return;
+    }
+    this.crossfadeToTrack("mulaqat", 1800);
   }
 
   /**
    * Smoothly crossfades to a named soundtrack (`mulaqat` or `maahiVe`).
-   * If the requested local audio file is not yet configured (`null`), smoothly fades out
-   * any previous track and optionally plays a subtle warm ambient pad for the montage.
+   * If `maahiVe` is not configured while `mulaqat` is already playing, keeps `mulaqat`
+   * playing seamlessly so the music never abruptly cuts out.
    */
   public crossfadeToTrack(key: AudioTrackKey, fadeMs = 2200): void {
     if (typeof window === "undefined") return;
     const prevKey = this.currentTrackKey;
     const prevEl = prevKey && prevKey !== key ? this.trackEls[prevKey] ?? null : null;
     const targetUrl = this.trackUrls[key];
+
+    // If `maahiVe` is not supplied and `mulaqat` is already playing, preserve `mulaqat` smoothly
+    if (!targetUrl && key === "maahiVe" && this.trackUrls.mulaqat) {
+      if (prevKey === "mulaqat" && prevEl && !prevEl.paused) {
+        return;
+      }
+      this.crossfadeToTrack("mulaqat", fadeMs);
+      return;
+    }
 
     if (this.fadeRafId !== null) {
       cancelAnimationFrame(this.fadeRafId);
@@ -342,7 +401,7 @@ class CanAudioController {
       this.stopMontageAmbience(1.1);
     }
 
-    // Case 1: Licensed local audio file supplied -> smooth HTMLAudio crossfade
+    // Case 1: Local audio file supplied -> smooth HTMLAudio crossfade
     if (targetUrl) {
       try {
         let nextEl = this.trackEls[key];
@@ -352,10 +411,16 @@ class CanAudioController {
           nextEl.preload = "auto";
           this.trackEls[key] = nextEl;
         }
+        const alreadyPlayingSame = prevKey === key && !nextEl.paused && nextEl.volume > 0.05;
+        if (alreadyPlayingSame) {
+          nextEl.muted = this.muted;
+          return;
+        }
         nextEl.muted = this.muted;
-        const targetVol = this.videoDucked ? 0.08 : 0.45;
+        const targetVol = this.videoDucked ? 0.08 : 0.48;
         const startPrevVol = prevEl ? prevEl.volume : 0;
-        nextEl.volume = 0.005;
+        const startNextVol = nextEl.paused ? 0.005 : Math.max(0.005, nextEl.volume);
+        nextEl.volume = startNextVol;
         this.currentTrackKey = key;
         this.musicPaused = false;
 
@@ -370,7 +435,7 @@ class CanAudioController {
           const frac = Math.min(1, (now - startMs) / Math.max(200, fadeMs));
           const smooth = frac * frac * (3 - 2 * frac);
           if (nextEl) {
-            nextEl.volume = 0.005 + smooth * (targetVol - 0.005);
+            nextEl.volume = startNextVol + smooth * (targetVol - startNextVol);
           }
           if (prevEl) {
             prevEl.volume = Math.max(0, startPrevVol * (1 - smooth));

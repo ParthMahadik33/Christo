@@ -91,9 +91,9 @@ export type MemoryEntry = VideoMemoryEntry | PhotoMemoryEntry;
  * Never downloads or scrapes external audio; gracefully falls back to subtle ambient synth.
  */
 export const AUDIO_TRACK_CONFIG = {
-  /** Earlier journey & sunflower field exploration soundtrack (e.g. "/audio/mulaqat.mp3") */
-  mulaqat: null as string | null,
-  /** Memory Montage soundtrack (e.g. "/audio/maahi-ve.mp3") */
+  /** Sunflower field & journey soundtrack (plays smoothly upon entering the sunflower field) */
+  mulaqat: "/audio/mulaqat.mp3" as string | null,
+  /** Optional separate Memory Montage soundtrack (null keeps `mulaqat` playing seamlessly) */
   maahiVe: null as string | null,
 } as const;
 
@@ -146,19 +146,19 @@ export const VIDEO_MEMORIES: readonly VideoMemoryEntry[] = [
     id: "video-memory-01",
     type: "video",
     title: "Memory 01",
-    caption: "A quiet first moment held among the sunlit flowers.",
-    src: null,
+    caption: "A little moment I still smile about.",
+    src: "/media/videos/memory-01.mp4",
     srcWebm: null,
-    poster: null,
+    poster: "/media/posters/memory-01.webp",
     stationId: "clearing-station-01",
     position: [1.55, 1.56, -10.5],
     rotation: [0, -0.34, 0],
     scale: 0.88,
     sortOrder: 1,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     clearingRadius: 2.55,
-    placeholderDurationSec: 24,
+    placeholderDurationSec: 10,
     clearingView: {
       portrait: {
         position: [0.32, 1.58, -5.85],
@@ -188,19 +188,19 @@ export const VIDEO_MEMORIES: readonly VideoMemoryEntry[] = [
     id: "video-memory-02",
     type: "video",
     title: "Memory 02",
-    caption: "A second memory tucked gently along the sunlit bend.",
-    src: null,
+    caption: "One of those moments worth keeping.",
+    src: "/media/videos/memory-02.mp4",
     srcWebm: null,
-    poster: null,
+    poster: "/media/posters/memory-02.webp",
     stationId: "clearing-station-02",
     position: [-2.15, 1.58, -15.3],
     rotation: [0, 0.36, 0],
     scale: 0.88,
     sortOrder: 2,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     clearingRadius: 2.65,
-    placeholderDurationSec: 28,
+    placeholderDurationSec: 8,
     clearingView: {
       portrait: {
         position: [-0.62, 1.58, -10.65],
@@ -230,19 +230,19 @@ export const VIDEO_MEMORIES: readonly VideoMemoryEntry[] = [
     id: "video-memory-03",
     type: "video",
     title: "Memory 03",
-    caption: "Warm light drifting softly deeper in the meadow.",
-    src: null,
+    caption: "Warm light lingering where the path bends.",
+    src: "/media/videos/memory-03.mp4",
     srcWebm: null,
-    poster: null,
+    poster: "/media/posters/memory-03.webp",
     stationId: "clearing-station-03",
     position: [2.25, 1.58, -20.1],
     rotation: [0, -0.35, 0],
     scale: 0.88,
     sortOrder: 3,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     clearingRadius: 2.65,
-    placeholderDurationSec: 32,
+    placeholderDurationSec: 6,
     clearingView: {
       portrait: {
         position: [0.72, 1.58, -15.4],
@@ -272,19 +272,19 @@ export const VIDEO_MEMORIES: readonly VideoMemoryEntry[] = [
     id: "video-memory-04",
     type: "video",
     title: "Memory 04",
-    caption: "A sunlit clearing near the distant horizon.",
-    src: null,
+    caption: "Ordinary afternoons that somehow stayed.",
+    src: "/media/videos/memory-04.mp4",
     srcWebm: null,
-    poster: null,
+    poster: "/media/posters/memory-04.webp",
     stationId: "clearing-station-04",
     position: [-1.55, 1.58, -24.7],
     rotation: [0, 0.28, 0],
     scale: 0.88,
     sortOrder: 4,
-    status: "placeholder",
-    montage: false,
+    status: "ready",
+    montage: true,
     clearingRadius: 2.75,
-    placeholderDurationSec: 26,
+    placeholderDurationSec: 3,
     clearingView: {
       portrait: {
         position: [-0.35, 1.58, -20.0],
@@ -310,17 +310,94 @@ export const VIDEO_MEMORIES: readonly VideoMemoryEntry[] = [
       },
     },
   },
+  {
+    id: "video-memory-05",
+    type: "video",
+    title: "Memory 05",
+    caption: "Laughter carried softly through the field.",
+    src: "/media/videos/memory-05.mp4",
+    srcWebm: null,
+    poster: "/media/posters/memory-05.webp",
+    stationId: "clearing-station-05",
+    position: [0.24, 1.58, -23.85],
+    rotation: [0, -0.38, 0],
+    scale: 0.88,
+    sortOrder: 5,
+    status: "ready",
+    montage: true,
+    clearingRadius: 2.65,
+    placeholderDurationSec: 4,
+    clearingView: {
+      portrait: {
+        position: [0.24, 1.58, -20.0],
+        lookAt: [0.24, 1.56, -23.85],
+        fov: 48,
+      },
+      landscape: {
+        position: [0.24, 1.54, -20.6],
+        lookAt: [0.24, 1.56, -23.85],
+        fov: 41,
+      },
+    },
+    focusView: {
+      portrait: {
+        position: [0.24, 1.58, -21.5],
+        lookAt: [0.24, 1.58, -23.85],
+        fov: 45,
+      },
+      landscape: {
+        position: [0.24, 1.56, -21.8],
+        lookAt: [0.24, 1.58, -23.85],
+        fov: 39,
+      },
+    },
+  },
+  {
+    id: "video-memory-06",
+    type: "video",
+    title: "Memory 06",
+    caption: "Still glowing softly at the edge of the field.",
+    src: "/media/videos/memory-06.mp4",
+    srcWebm: null,
+    poster: "/media/posters/memory-06.webp",
+    stationId: "clearing-station-06",
+    position: [-1.58, 1.58, -26.35],
+    rotation: [0, 0.36, 0],
+    scale: 0.88,
+    sortOrder: 6,
+    status: "ready",
+    montage: true,
+    clearingRadius: 2.65,
+    placeholderDurationSec: 15,
+    clearingView: {
+      portrait: {
+        position: [-0.4, 1.58, -22.2],
+        lookAt: [-1.58, 1.56, -26.35],
+        fov: 48,
+      },
+      landscape: {
+        position: [-0.2, 1.54, -22.8],
+        lookAt: [-1.58, 1.56, -26.35],
+        fov: 41,
+      },
+    },
+    focusView: {
+      portrait: {
+        position: [-0.78, 1.58, -23.8],
+        lookAt: [-1.58, 1.58, -26.35],
+        fov: 45,
+      },
+      landscape: {
+        position: [-0.82, 1.56, -24.1],
+        lookAt: [-1.58, 1.58, -26.35],
+        fov: 39,
+      },
+    },
+  },
 ] as const;
 
 /**
- * Polaroid photo keepsakes suspended gently along the sunflower meadow route,
- * mixed organically alongside the 4 video-memory clearings (never clustered in one screen,
- * never blocking the center vista).
- *
- * HOW TO ADD YOUR REAL PHOTOS LATER:
- * 1. Place your .jpg / .webp photos in `public/assets/memories/`.
- * 2. Update `src`, `title`, and `caption` below.
- * 3. Change `status` from `"placeholder"` to `"ready"`.
+ * All 7 personal photo keepsakes wired into the Memory Montage & central manifest.
  */
 export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
   {
@@ -328,7 +405,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     type: "photo",
     title: "Keepsake 01",
     caption: "Warm light lingering along the meadow edge.",
-    src: null,
+    src: "/media/photos/photo-01.webp",
     responsiveSrcSet: null,
     placeholderArtwork: "/assets/memories/photo-placeholder-01.svg",
     position: [0.42, 1.04, -8.75],
@@ -337,7 +414,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     rotation: [0.02, -0.14, 0.055],
     scale: 0.9,
     sortOrder: 1,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     focusView: {
       portrait: {
@@ -357,7 +434,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     type: "photo",
     title: "Keepsake 02",
     caption: "A quiet moment tucked beside the tall blooms.",
-    src: null,
+    src: "/media/photos/photo-02.webp",
     responsiveSrcSet: null,
     placeholderArtwork: "/assets/memories/photo-placeholder-02.svg",
     position: [2.22, 1.02, -9.35],
@@ -366,7 +443,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     rotation: [0.01, -0.44, -0.05],
     scale: 0.88,
     sortOrder: 2,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     focusView: {
       portrait: {
@@ -386,7 +463,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     type: "photo",
     title: "Keepsake 03",
     caption: "Soft afternoon breeze turning the petals gold.",
-    src: null,
+    src: "/media/photos/photo-03.webp",
     responsiveSrcSet: null,
     placeholderArtwork: "/assets/memories/photo-placeholder-03.svg",
     position: [-0.94, 1.04, -13.55],
@@ -395,7 +472,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     rotation: [0.02, 0.2, -0.055],
     scale: 0.9,
     sortOrder: 3,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     focusView: {
       portrait: {
@@ -415,7 +492,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     type: "photo",
     title: "Keepsake 04",
     caption: "Stillness held gently along the sunlit bend.",
-    src: null,
+    src: "/media/photos/photo-04.webp",
     responsiveSrcSet: null,
     placeholderArtwork: "/assets/memories/photo-placeholder-04.svg",
     position: [-2.68, 1.02, -14.15],
@@ -424,7 +501,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     rotation: [0.01, 0.44, 0.05],
     scale: 0.88,
     sortOrder: 4,
-    status: "placeholder",
+    status: "ready",
     montage: true,
     focusView: {
       portrait: {
@@ -444,7 +521,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     type: "photo",
     title: "Keepsake 05",
     caption: "Golden hour settling across the inner field.",
-    src: null,
+    src: "/media/photos/photo-05.webp",
     responsiveSrcSet: null,
     placeholderArtwork: "/assets/memories/photo-placeholder-05.svg",
     position: [1.22, 1.12, -18.4],
@@ -453,8 +530,8 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     rotation: [0.02, -0.22, 0.05],
     scale: 0.96,
     sortOrder: 5,
-    status: "placeholder",
-    montage: false,
+    status: "ready",
+    montage: true,
     focusView: {
       portrait: {
         position: [0.96, 1.32, -16.5],
@@ -473,7 +550,7 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     type: "photo",
     title: "Keepsake 06",
     caption: "Where the meadow opens toward the warm sky.",
-    src: null,
+    src: "/media/photos/photo-06.webp",
     responsiveSrcSet: null,
     placeholderArtwork: "/assets/memories/photo-placeholder-06.svg",
     position: [-0.72, 1.12, -23.0],
@@ -482,8 +559,8 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
     rotation: [0.02, 0.18, -0.05],
     scale: 0.96,
     sortOrder: 6,
-    status: "placeholder",
-    montage: false,
+    status: "ready",
+    montage: true,
     focusView: {
       portrait: {
         position: [-0.54, 1.32, -21.1],
@@ -493,6 +570,35 @@ export const PHOTO_MEMORIES: readonly PhotoMemoryEntry[] = [
       landscape: {
         position: [-0.52, 1.32, -21.25],
         lookAt: [-0.72, 1.16, -23.0],
+        fov: 39,
+      },
+    },
+  },
+  {
+    id: "photo-memory-07",
+    type: "photo",
+    title: "Keepsake 07",
+    caption: "A favorite memory carried all the way here.",
+    src: "/media/photos/photo-07.webp",
+    responsiveSrcSet: null,
+    placeholderArtwork: "/assets/memories/photo-placeholder-01.svg",
+    position: [1.02, 1.12, -24.8],
+    stationId: "polaroid-anchor-07",
+    clearingIndex: 3,
+    rotation: [0.02, -0.2, 0.04],
+    scale: 0.94,
+    sortOrder: 7,
+    status: "ready",
+    montage: true,
+    focusView: {
+      portrait: {
+        position: [0.76, 1.32, -22.8],
+        lookAt: [1.02, 1.16, -24.8],
+        fov: 45,
+      },
+      landscape: {
+        position: [0.74, 1.32, -23.0],
+        lookAt: [1.02, 1.16, -24.8],
         fov: 39,
       },
     },
