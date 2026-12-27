@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { getTerrainHeight, createSeededRandom } from "@/scene01/terrainMath";
+import {
+  getPathWearFactor,
+  getWalkTerrainHeight,
+} from "@/scene01/fieldPathMath";
 import type { SharedWindAndLightUniforms } from "@/scene01/sunflowerMaterials";
 
 interface MeadowTerrainProps {
@@ -51,15 +55,24 @@ export function MeadowTerrain({
       const x = pos.getX(i);
       const z = pos.getZ(i) - 28; // extends from z = +20 to z = -76
       pos.setZ(i, z);
-      const y = getTerrainHeight(x, z);
+      const y = getWalkTerrainHeight(x, z);
       pos.setY(i, y);
 
-      // Deep matte sunlit meadow-green tint so ground blends naturally at both noon and moonlit night
+      // Deep matte sunlit meadow-green tint blended organically with warm sun-dappled
+      // footway & clearing earth tones so the path feels completely natural, never painted.
       const crest = Math.max(0, Math.min(1, (y + 0.4) / 2.4));
+      const wear = getPathWearFactor(x, z) * 0.52;
+      const baseR = 0.26 + crest * 0.1;
+      const baseG = 0.38 + crest * 0.12;
+      const baseB = 0.16 + crest * 0.05;
+      // Warm sunlit dry-clover & soft loam undertone
+      const pathR = 0.47 + crest * 0.08;
+      const pathG = 0.41 + crest * 0.07;
+      const pathB = 0.25 + crest * 0.04;
       color.setRGB(
-        0.26 + crest * 0.1,
-        0.38 + crest * 0.12,
-        0.16 + crest * 0.05
+        baseR + (pathR - baseR) * wear,
+        baseG + (pathG - baseG) * wear,
+        baseB + (pathB - baseB) * wear
       );
       colors[i * 3] = color.r;
       colors[i * 3 + 1] = color.g;
@@ -227,14 +240,23 @@ function InstancedMeadowGrass({ count, sharedUniforms }: InstancedMeadowGrassPro
     const tint = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      // Concentrate rich lush grass tufts in foreground and midground so the meadow floor looks vibrant and dense
-      const u = rng();
-      const z = 5.6 - Math.pow(u, 1.55) * 24.0;
-      const spreadX = 3.2 + Math.max(0, 5.6 - z) * 0.65;
-      const x = (rng() - 0.5) * 2 * spreadX;
-      const y = getTerrainHeight(x, z) - 0.04;
+      // Concentrate rich lush grass tufts in foreground and midground, softly thinning the
+      // center of the worn footway while keeping lush blades framing its edges and clearing rim.
+      let x = 0;
+      let z = 0;
+      let wear = 0;
+      for (let tries = 0; tries < 6; tries++) {
+        const u = rng();
+        z = 5.6 - Math.pow(u, 1.48) * 32.0;
+        const spreadX = 3.2 + Math.max(0, 5.6 - z) * 0.58;
+        x = (rng() - 0.5) * 2 * spreadX;
+        wear = getPathWearFactor(x, z);
+        if (wear < 0.42 || rng() > wear * 0.88) break;
+      }
+      const y = getWalkTerrainHeight(x, z) - 0.04;
 
-      const scaleBase = (1.65 + rng() * 1.55) * (z > 1 ? 1.15 : 1.3);
+      const pathTrim = 1 - wear * 0.48;
+      const scaleBase = (1.65 + rng() * 1.55) * (z > 1 ? 1.15 : 1.3) * pathTrim;
       dummy.position.set(x, y, z);
       dummy.rotation.set(
         (rng() - 0.5) * 0.14,
@@ -249,10 +271,10 @@ function InstancedMeadowGrass({ count, sharedUniforms }: InstancedMeadowGrassPro
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
 
-      // Rich natural sunlit meadow grass green variation
+      // Rich natural sunlit meadow grass green variation (slightly sun-warmed near clearing edge)
       const warm = rng();
       tint.setRGB(
-        0.72 + warm * 0.22,
+        0.72 + warm * 0.22 + wear * 0.08,
         0.92 + warm * 0.16,
         0.54 + warm * 0.14
       );

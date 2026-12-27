@@ -13,8 +13,26 @@ import gsap from "gsap";
 import { CAN_SCENE_CONFIG } from "@/config/canSceneConfig";
 import { SCENE_01_CONFIG, type QualityTier } from "@/config/scene01Config";
 import { JOURNEY_CONFIG } from "@/journey/journeyConfig";
-import type { CanExperiencePhase } from "@/canExperience/canStateStore";
+import {
+  isInSunflowerField,
+  type CanExperiencePhase,
+} from "@/canExperience/canStateStore";
 import { canAudio } from "@/canExperience/canAudio";
+import {
+  FIELD_ENTRY_CONFIG,
+  easeFieldWalkToSettle,
+  easeGalaxyExitToWalk,
+  getWalkTerrainHeight,
+  resolveStationCameraPose,
+  sampleFieldEntryPose,
+} from "@/scene01/fieldPathMath";
+import {
+  VIDEO_MEMORIES,
+  getPhotoMemoryById,
+  getVideoMemoryById,
+} from "@/data/memories";
+import type { FinalResponseChoiceId } from "@/data/finalQuestion";
+import { sharedSceneClock } from "@/scene01/EnvironmentCycle";
 import {
   RedBullCan,
   type RedBullCanRefs,
@@ -24,13 +42,24 @@ import {
   type GalaxyAnimState,
 } from "@/journey/components/GalaxyUniverse";
 import { TransitionPetals } from "@/journey/components/TransitionPetals";
+import { VideoMemoryStations3D } from "@/journey/components/VideoMemoryStations3D";
+import { PhotoPolaroids3D } from "@/journey/components/PhotoPolaroids3D";
+import { MontageAtmosphere3D } from "@/journey/components/MontageAtmosphere3D";
 import {
   SunflowerUniverseLayer,
+  type SunflowerCameraPose,
   type SunflowerLayerControl,
+  type SunflowerLookOffset,
 } from "@/journey/components/SunflowerUniverseLayer";
 
 export interface UnifiedJourneyCanvasProps {
   phase: CanExperiencePhase;
+  currentStationIndex: number;
+  activeVideoMemoryId: string | null;
+  activePhotoMemoryId: string | null;
+  finalResponseId: FinalResponseChoiceId | null;
+  visitedMemoryIds: readonly string[];
+  montageProgressRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
   studioBgRef: React.RefObject<HTMLDivElement | null>;
   goldenVeilRef: React.RefObject<HTMLDivElement | null>;
@@ -40,22 +69,41 @@ export interface UnifiedJourneyCanvasProps {
   onCanSceneReady: () => void;
   onCanOpened: () => void;
   onJourneyComplete: () => void;
+  onFieldEntryComplete: () => void;
+  onSelectVideoStation: (id: string) => void;
+  onSelectPhotoStation: (id: string) => void;
   onWebGLFailure: () => void;
+}
+
+interface LookControlState {
+  targetYaw: number;
+  targetPitch: number;
+  dragging: boolean;
 }
 
 interface UnifiedInnerProps {
   phase: CanExperiencePhase;
+  currentStationIndex: number;
+  activeVideoMemoryId: string | null;
+  activePhotoMemoryId: string | null;
+  finalResponseId: FinalResponseChoiceId | null;
+  visitedMemoryIds: readonly string[];
+  montageProgressRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
   tier: QualityTier;
   condensationCount: number;
   studioBgRef: React.RefObject<HTMLDivElement | null>;
   goldenVeilRef: React.RefObject<HTMLDivElement | null>;
   experienceRootRef: React.RefObject<HTMLDivElement | null>;
+  lookControlRef: React.MutableRefObject<LookControlState>;
   onPullTabInteract: () => void;
   onTabHoverChange?: (hovered: boolean) => void;
   onCanSceneReady: () => void;
   onCanOpened: () => void;
   onJourneyComplete: () => void;
+  onFieldEntryComplete: () => void;
+  onSelectVideoStation: (id: string) => void;
+  onSelectPhotoStation: (id: string) => void;
 }
 
 function StudioAirMotes({
@@ -141,17 +189,27 @@ function StudioAirMotes({
 
 function UnifiedInner({
   phase,
+  currentStationIndex,
+  activeVideoMemoryId,
+  activePhotoMemoryId,
+  finalResponseId,
+  visitedMemoryIds,
+  montageProgressRef,
   reducedMotion,
   tier,
   condensationCount,
   studioBgRef,
   goldenVeilRef,
   experienceRootRef,
+  lookControlRef,
   onPullTabInteract,
   onTabHoverChange,
   onCanSceneReady,
   onCanOpened,
   onJourneyComplete,
+  onFieldEntryComplete,
+  onSelectVideoStation,
+  onSelectPhotoStation,
 }: UnifiedInnerProps) {
   const { camera, scene, size } = useThree();
   const isPortrait = size.height >= size.width;
@@ -189,6 +247,8 @@ function UnifiedInner({
     lightBlend: 0,
     ownsCamera: false,
   });
+  const settledCameraPoseRef = useRef<SunflowerCameraPose | null>(null);
+  const lookOffsetRef = useRef<SunflowerLookOffset>({ yaw: 0, pitch: 0 });
 
   // Preload & GPU-compile the existing Sunflower Universe behind the scenes right after Scene 01 loads
   const [mountSunflowerPreload, setMountSunflowerPreload] = useState(false);
@@ -196,6 +256,8 @@ function UnifiedInner({
   const readySentRef = useRef(false);
   const openingTlRef = useRef<gsap.core.Timeline | null>(null);
   const journeyTlRef = useRef<gsap.core.Timeline | null>(null);
+  const fieldWalkTlRef = useRef<gsap.core.Timeline | null>(null);
+  const exploreGlideTweenRef = useRef<gsap.core.Tween | null>(null);
   const studioLightsGainRef = useRef(1);
 
   const camStateRef = useRef({
@@ -215,15 +277,24 @@ function UnifiedInner({
     scoredPanelPivot,
   };
 
-  // Optional dev-only URL scrub (?journeyAt=<seconds>) for exact shot verification
+  // Optional dev-only URL scrubs (?journeyAt=<sec> or ?walkAt=<sec>) for exact shot verification
   const devScrubSecRef = useRef<number | null>(null);
+  const devWalkScrubSecRef = useRef<number | null>(null);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const raw = new URLSearchParams(window.location.search).get("journeyAt");
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("journeyAt");
     if (raw !== null) {
       const n = Number(raw);
       if (Number.isFinite(n) && n >= 0) {
         devScrubSecRef.current = n;
+      }
+    }
+    const rawWalk = params.get("walkAt");
+    if (rawWalk !== null) {
+      const n = Number(rawWalk);
+      if (Number.isFinite(n) && n >= 0) {
+        devWalkScrubSecRef.current = n;
       }
     }
   }, []);
@@ -233,7 +304,7 @@ function UnifiedInner({
       phase === "ready" ||
       phase === "opening" ||
       phase === "journey" ||
-      phase === "sunflower"
+      isInSunflowerField(phase)
     ) {
       setMountSunflowerPreload(true);
     }
@@ -244,6 +315,8 @@ function UnifiedInner({
     if (phase !== "loading" && phase !== "ready") return;
     openingTlRef.current?.kill();
     journeyTlRef.current?.kill();
+    fieldWalkTlRef.current?.kill();
+    exploreGlideTweenRef.current?.kill();
 
     camStateRef.current.px = baseCanCam.position[0];
     camStateRef.current.py = baseCanCam.position[1];
@@ -264,6 +337,12 @@ function UnifiedInner({
     burstAgeRef.current = -1;
     petalSweepAgeRef.current = -1;
     studioLightsGainRef.current = 1;
+    settledCameraPoseRef.current = null;
+    lookOffsetRef.current.yaw = 0;
+    lookOffsetRef.current.pitch = 0;
+    lookControlRef.current.targetYaw = 0;
+    lookControlRef.current.targetPitch = 0;
+    lookControlRef.current.dragging = false;
     scene.background = null;
     scene.fog = null;
 
@@ -282,7 +361,7 @@ function UnifiedInner({
       lightBlend: 0,
       ownsCamera: false,
     };
-  }, [phase, baseCanCam, scene, studioBgRef, goldenVeilRef]);
+  }, [phase, baseCanCam, scene, studioBgRef, goldenVeilRef, lookControlRef]);
 
   // =========================================================================
   // PHASE A — MECHANICAL CAN OPENING (~2.1s)
@@ -413,7 +492,9 @@ function UnifiedInner({
         gState.opacity = 0;
         sfCtrl.visible = true;
         sfCtrl.lightBlend = 1;
-        sfCtrl.ownsCamera = true;
+        // Keep camera ownership with UnifiedInner so Phase C (Field Entry Walk) continues
+        // seamlessly from the exact galaxy exit pose with zero pause or velocity break!
+        sfCtrl.ownsCamera = false;
         if (goldenVeilRef.current) goldenVeilRef.current.style.opacity = "0";
         onJourneyComplete();
       },
@@ -648,7 +729,8 @@ function UnifiedInner({
       tPeakLight
     );
 
-    // Smooth deceleration into the exact existing Sunflower Universe entry coordinates while golden veil clears!
+    // Velocity-matched glide into the exact Sunflower Universe threshold so the guided walk
+    // continues seamlessly forward without braking to a dead stop!
     tl.to(
       cs,
       {
@@ -661,7 +743,7 @@ function UnifiedInner({
         fov: targetSunflowerCam.fov,
         roll: 0,
         duration: tRevealDur - 0.62 * s,
-        ease: "power3.out",
+        ease: reducedMotion ? "power2.out" : easeGalaxyExitToWalk,
       },
       tPeakLight
     ).to(
@@ -702,11 +784,233 @@ function UnifiedInner({
     onJourneyComplete,
   ]);
 
+  // =========================================================================
+  // PHASE C — GUIDED SUNFLOWER FIELD ENTRY WALK (~8.2s, or 1.6s reduced motion)
+  // Continues seamlessly from exact galaxy exit pose along the gentle curved
+  // meadow path, lowers to human eye height (~1.58m), lets foreground blooms
+  // pass close on both sides, and slows naturally into the sunlit open clearing.
+  // =========================================================================
+  useEffect(() => {
+    if (phase !== "field_entry") return;
+
+    fieldWalkTlRef.current?.kill();
+
+    if (canStageRef.current) canStageRef.current.visible = false;
+    studioLightsGainRef.current = 0;
+    if (studioBgRef.current) studioBgRef.current.style.opacity = "0";
+    if (goldenVeilRef.current) goldenVeilRef.current.style.opacity = "0";
+
+    const gState = galaxyStateRef.current;
+    gState.visible = false;
+    gState.opacity = 0;
+
+    const sfCtrl = sunflowerControlRef.current;
+    sfCtrl.visible = true;
+    sfCtrl.lightBlend = 1.0;
+    sfCtrl.ownsCamera = false;
+
+    const cs = camStateRef.current;
+    const walkProxy = { progress: 0 };
+    const applyPose = (u: number) => {
+      const pose = sampleFieldEntryPose(u, isPortrait, reducedMotion);
+      cs.px = pose.px;
+      cs.py = pose.py;
+      cs.pz = pose.pz;
+      cs.lx = pose.lx;
+      cs.ly = pose.ly;
+      cs.lz = pose.lz;
+      cs.fov = pose.fov;
+      cs.roll = 0;
+      return pose;
+    };
+
+    // Start from the exact galaxy exit pose at progress = 0 (zero snap!)
+    applyPose(0);
+
+    const duration = reducedMotion
+      ? FIELD_ENTRY_CONFIG.reducedMotionDurationSec
+      : FIELD_ENTRY_CONFIG.walkDurationSec;
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        if (devWalkScrubSecRef.current !== null) return;
+        const finalPose = applyPose(1);
+        settledCameraPoseRef.current = finalPose;
+        sfCtrl.ownsCamera = true;
+        onFieldEntryComplete();
+      },
+    });
+    fieldWalkTlRef.current = tl;
+
+    tl.to(walkProxy, {
+      progress: 1,
+      duration,
+      ease: reducedMotion ? "power2.out" : easeFieldWalkToSettle,
+      onUpdate: () => {
+        applyPose(walkProxy.progress);
+      },
+    });
+
+    // Optional dev-only exact scrub (?walkAt=<seconds>) for crisp shot inspection
+    if (devWalkScrubSecRef.current !== null) {
+      const clampedSec = Math.max(0, Math.min(duration, devWalkScrubSecRef.current));
+      tl.seek(clampedSec, false);
+      tl.pause();
+      if (clampedSec >= duration - 0.01) {
+        const finalPose = applyPose(1);
+        settledCameraPoseRef.current = finalPose;
+        sfCtrl.ownsCamera = true;
+        onFieldEntryComplete();
+      }
+    }
+
+    return () => {
+      tl.kill();
+    };
+  }, [
+    phase,
+    isPortrait,
+    reducedMotion,
+    studioBgRef,
+    goldenVeilRef,
+    onFieldEntryComplete,
+  ]);
+
+  // Keep settled clearing camera pose responsive while settled in the entry clearing
+  useEffect(() => {
+    if (phase !== "field_settled") return;
+    exploreGlideTweenRef.current?.kill();
+    settledCameraPoseRef.current = sampleFieldEntryPose(1, isPortrait, reducedMotion);
+    sunflowerControlRef.current.visible = true;
+    sunflowerControlRef.current.lightBlend = 1.0;
+    sunflowerControlRef.current.ownsCamera = true;
+  }, [phase, isPortrait, reducedMotion]);
+
+  // =========================================================================
+  // PHASE D — MEMORY CLEARING EXPLORATION & IN-WORLD STATION FOCUS GLIDES
+  // Smoothly guides the camera between progressive memory clearings and focuses
+  // cleanly onto a tapped video memory frame (returning to the exact clearing on close).
+  // =========================================================================
+  useEffect(() => {
+    if (phase !== "sunflower") return;
+
+    if (canStageRef.current) canStageRef.current.visible = false;
+    studioLightsGainRef.current = 0;
+    if (studioBgRef.current) studioBgRef.current.style.opacity = "0";
+    if (goldenVeilRef.current) goldenVeilRef.current.style.opacity = "0";
+
+    sunflowerControlRef.current.visible = true;
+    sunflowerControlRef.current.lightBlend = 1.0;
+    sunflowerControlRef.current.ownsCamera = true;
+
+    const activeVideoEntry = getVideoMemoryById(activeVideoMemoryId);
+    const activePhotoEntry = activeVideoEntry
+      ? null
+      : getPhotoMemoryById(activePhotoMemoryId);
+    const stationEntry =
+      activeVideoEntry ?? VIDEO_MEMORIES[currentStationIndex] ?? VIDEO_MEMORIES[0];
+    if (!stationEntry) return;
+
+    const isFocusedMedia = Boolean(activeVideoEntry || activePhotoEntry);
+    const poseSpec = activeVideoEntry
+      ? isPortrait
+        ? activeVideoEntry.focusView.portrait
+        : activeVideoEntry.focusView.landscape
+      : activePhotoEntry
+        ? isPortrait
+          ? activePhotoEntry.focusView.portrait
+          : activePhotoEntry.focusView.landscape
+        : isPortrait
+          ? stationEntry.clearingView.portrait
+          : stationEntry.clearingView.landscape;
+
+    const targetPose = resolveStationCameraPose(poseSpec);
+
+    if (!settledCameraPoseRef.current) {
+      settledCameraPoseRef.current = { ...targetPose };
+      return;
+    }
+
+    // Gently re-center any horizontal drag offset as we glide into the new clearing or keepsake
+    lookControlRef.current.targetYaw = 0;
+    lookControlRef.current.targetPitch = 0;
+    lookControlRef.current.dragging = false;
+
+    exploreGlideTweenRef.current?.kill();
+    const proxy = { ...settledCameraPoseRef.current };
+    const duration = reducedMotion ? 0.35 : isFocusedMedia ? 0.8 : 1.25;
+
+    exploreGlideTweenRef.current = gsap.to(proxy, {
+      px: targetPose.px,
+      py: targetPose.py,
+      pz: targetPose.pz,
+      lx: targetPose.lx,
+      ly: targetPose.ly,
+      lz: targetPose.lz,
+      fov: targetPose.fov,
+      duration,
+      ease: isFocusedMedia ? "power2.out" : "power2.inOut",
+      onUpdate: () => {
+        settledCameraPoseRef.current = { ...proxy };
+      },
+    });
+
+    return () => {
+      exploreGlideTweenRef.current?.kill();
+    };
+  }, [
+    phase,
+    currentStationIndex,
+    activeVideoMemoryId,
+    activePhotoMemoryId,
+    isPortrait,
+    reducedMotion,
+    studioBgRef,
+    goldenVeilRef,
+    lookControlRef,
+  ]);
+
+  // Gently settle & hold existing sunflower lighting at warm Golden Hour during Final Question & Response
+  useEffect(() => {
+    const isFinal = phase === "final_question" || phase === "response";
+    sharedSceneClock.setGoldenHourLock(isFinal);
+    return () => {
+      sharedSceneClock.setGoldenHourLock(false);
+    };
+  }, [phase]);
+
+  // Ensure sunflower layer & camera ownership stay active during Montage, Finale, Letter & Final Question
+  useEffect(() => {
+    if (
+      phase !== "montage" &&
+      phase !== "montage_settled" &&
+      phase !== "letter" &&
+      phase !== "final_question" &&
+      phase !== "response"
+    ) {
+      return;
+    }
+    exploreGlideTweenRef.current?.kill();
+    if (canStageRef.current) canStageRef.current.visible = false;
+    studioLightsGainRef.current = 0;
+    if (studioBgRef.current) studioBgRef.current.style.opacity = "0";
+    if (goldenVeilRef.current) goldenVeilRef.current.style.opacity = "0";
+    sunflowerControlRef.current.visible = true;
+    sunflowerControlRef.current.lightBlend = 1.0;
+    sunflowerControlRef.current.ownsCamera = true;
+    lookControlRef.current.targetYaw = 0;
+    lookControlRef.current.targetPitch = 0;
+    lookControlRef.current.dragging = false;
+  }, [phase, studioBgRef, goldenVeilRef, lookControlRef]);
+
   const handleTexturesReady = useCallback(() => {
     texturesLoadedRef.current = true;
   }, []);
 
   const lookVec = useRef(new THREE.Vector3());
+  const walkLookDirVec = useRef(new THREE.Vector3());
+  const walkUpVec = useRef(new THREE.Vector3(0, 1, 0));
+  const walkRightVec = useRef(new THREE.Vector3());
   const tabProjVec = useRef(new THREE.Vector3());
   const lastTabProjSyncRef = useRef(0);
 
@@ -719,6 +1023,133 @@ function UnifiedInner({
     }
     if (petalSweepAgeRef.current >= 0 && devScrubSecRef.current === null) {
       petalSweepAgeRef.current += dt;
+    }
+
+    // PHASE E — Memory Montage rising pullback, slow sweeping parallax & calm finale settle
+    if (phase === "montage" || phase === "montage_settled") {
+      const u = phase === "montage_settled" ? 1 : montageProgressRef.current;
+      // Smooth rise from human eye level (~1.6m) to sweeping aerial vantage (~3.2m), settling softly at ~2.5m
+      const riseT = Math.min(1, u / 0.16);
+      const riseSmooth = riseT * riseT * (3 - 2 * riseT);
+      const settleT = Math.max(0, Math.min(1, (u - 0.82) / 0.18));
+      const settleSmooth = settleT * settleT * (3 - 2 * settleT);
+
+      const motionScale = reducedMotion ? 0.25 : 1.0;
+      const targetX = Math.sin(u * Math.PI * 1.35) * 1.65 * (1 - settleSmooth) * motionScale;
+      const targetZ = -6.8 - u * 11.2 * motionScale;
+      const gY = getWalkTerrainHeight(targetX, targetZ);
+      const eyeAbove = 1.65 + riseSmooth * 1.6 - settleSmooth * 0.65;
+      const targetY = gY + eyeAbove;
+
+      const lookZ = targetZ - 19.5;
+      const lookX = targetX * 0.28;
+      const lookY = getWalkTerrainHeight(lookX, lookZ) + 2.05 - settleSmooth * 0.2;
+      const targetFov = isPortrait ? 48 : 42;
+
+      if (!settledCameraPoseRef.current) {
+        settledCameraPoseRef.current = {
+          px: targetX,
+          py: targetY,
+          pz: targetZ,
+          lx: lookX,
+          ly: lookY,
+          lz: lookZ,
+          fov: targetFov,
+        };
+      } else {
+        const k = 1 - Math.exp(-dt * 3.2);
+        const cur = settledCameraPoseRef.current;
+        cur.px += (targetX - cur.px) * k;
+        cur.py += (targetY - cur.py) * k;
+        cur.pz += (targetZ - cur.pz) * k;
+        cur.lx += (lookX - cur.lx) * k;
+        cur.ly += (lookY - cur.ly) * k;
+        cur.lz += (lookZ - cur.lz) * k;
+        cur.fov += (targetFov - cur.fov) * k;
+      }
+    }
+
+    // PHASE F — Quiet Sunflower Clearing framing for the Personal Letter
+    if (phase === "letter") {
+      const targetX = 0;
+      const targetZ = -9.6;
+      const gY = getWalkTerrainHeight(targetX, targetZ);
+      const targetY = gY + (isPortrait ? 1.52 : 1.48);
+      const lookZ = -25.0;
+      const lookY = getWalkTerrainHeight(0, lookZ) + 1.62;
+      const targetFov = isPortrait ? 46 : 40;
+
+      if (!settledCameraPoseRef.current) {
+        settledCameraPoseRef.current = {
+          px: targetX,
+          py: targetY,
+          pz: targetZ,
+          lx: 0,
+          ly: lookY,
+          lz: lookZ,
+          fov: targetFov,
+        };
+      } else {
+        const k = 1 - Math.exp(-dt * 2.4);
+        const cur = settledCameraPoseRef.current;
+        cur.px += (targetX - cur.px) * k;
+        cur.py += (targetY - cur.py) * k;
+        cur.pz += (targetZ - cur.pz) * k;
+        cur.lx += (0 - cur.lx) * k;
+        cur.ly += (lookY - cur.ly) * k;
+        cur.lz += (lookZ - cur.lz) * k;
+        cur.fov += (targetFov - cur.fov) * k;
+      }
+    }
+
+    // PHASE G — Calm, steady golden-hour focus on a single hero sunflower cluster for Final Question & Response
+    if (phase === "final_question" || phase === "response") {
+      const targetX = isPortrait ? -0.62 : -0.45;
+      const targetZ = isPortrait ? 5.55 : 5.65;
+      const gY = getWalkTerrainHeight(targetX, targetZ);
+      const targetY = gY + (isPortrait ? 1.58 : 1.54);
+      const lookX = isPortrait ? -1.16 : -1.05;
+      const lookZ = 3.15;
+      const lookY = getWalkTerrainHeight(lookX, lookZ) + (isPortrait ? 1.18 : 1.32);
+      const targetFov = isPortrait ? 45 : 39;
+
+      if (!settledCameraPoseRef.current) {
+        settledCameraPoseRef.current = {
+          px: targetX,
+          py: targetY,
+          pz: targetZ,
+          lx: lookX,
+          ly: lookY,
+          lz: lookZ,
+          fov: targetFov,
+        };
+      } else {
+        const k = 1 - Math.exp(-dt * 2.2);
+        const cur = settledCameraPoseRef.current;
+        cur.px += (targetX - cur.px) * k;
+        cur.py += (targetY - cur.py) * k;
+        cur.pz += (targetZ - cur.pz) * k;
+        cur.lx += (lookX - cur.lx) * k;
+        cur.ly += (lookY - cur.ly) * k;
+        cur.lz += (lookZ - cur.lz) * k;
+        cur.fov += (targetFov - cur.fov) * k;
+      }
+    }
+
+    // Smoothly damp optional one-finger touch-look yaw & pitch (never traps user, gently self-centers)
+    if (isInSunflowerField(phase)) {
+      const lc = lookControlRef.current;
+      if (!lc.dragging) {
+        const decayRate = phase === "field_entry" ? 1.1 : 0.22;
+        const decay = Math.exp(-dt * decayRate);
+        lc.targetYaw *= decay;
+        lc.targetPitch *= decay;
+        if (Math.abs(lc.targetYaw) < 0.0005) lc.targetYaw = 0;
+        if (Math.abs(lc.targetPitch) < 0.0005) lc.targetPitch = 0;
+      }
+      const damp = 1 - Math.exp(-dt * (reducedMotion ? 12 : 7.5));
+      lookOffsetRef.current.yaw += (lc.targetYaw - lookOffsetRef.current.yaw) * damp;
+      lookOffsetRef.current.pitch += (lc.targetPitch - lookOffsetRef.current.pitch) * damp;
     }
 
     const sg = studioLightsGainRef.current;
@@ -746,6 +1177,29 @@ function UnifiedInner({
       const persp = camera as THREE.PerspectiveCamera;
       camera.position.set(cs.px, cs.py, cs.pz);
       lookVec.current.set(cs.lx, cs.ly, cs.lz);
+
+      // During the guided field walk, allow subtle horizontal/vertical touch-look without altering path
+      if (phase === "field_entry") {
+        const lo = lookOffsetRef.current;
+        if (Math.abs(lo.yaw) > 0.0002 || Math.abs(lo.pitch) > 0.0002) {
+          walkLookDirVec.current.subVectors(lookVec.current, camera.position);
+          const dist = walkLookDirVec.current.length();
+          if (dist > 0.01) {
+            walkLookDirVec.current.normalize();
+            walkLookDirVec.current.applyAxisAngle(walkUpVec.current, lo.yaw);
+            walkRightVec.current
+              .crossVectors(walkLookDirVec.current, walkUpVec.current)
+              .normalize();
+            if (walkRightVec.current.lengthSq() > 0.001) {
+              walkLookDirVec.current.applyAxisAngle(walkRightVec.current, lo.pitch);
+            }
+            lookVec.current
+              .copy(camera.position)
+              .addScaledVector(walkLookDirVec.current, dist);
+          }
+        }
+      }
+
       camera.lookAt(lookVec.current);
       if (Math.abs(cs.roll) > 0.0001) {
         camera.rotation.z += cs.roll;
@@ -779,131 +1233,176 @@ function UnifiedInner({
   });
 
   const galaxyQuality = tier === "high" ? "high" : "balanced";
+  // Unmount earlier studio/galaxy stages right as we enter the sunflower field to maximize mobile FPS & VRAM
+  const keepPreSunflowerStages = !isInSunflowerField(phase);
+  const keepTransitionPetals = phase === "journey" || phase === "field_entry";
 
   return (
     <>
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#040814"]} />
-        <Lightformer
-          form="rect"
-          intensity={3.6}
-          color="#dceaff"
-          scale={[1.4, 7.5, 1]}
-          position={[-4.2, 0.8, 2.8]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={3.1}
-          color="#ffe7cc"
-          scale={[1.2, 7.2, 1]}
-          position={[4.2, 0.6, 2.6]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={4.2}
-          color="#4d88ff"
-          scale={[0.8, 6.5, 1]}
-          position={[-2.6, 1.0, -3.8]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="ring"
-          intensity={2.8}
-          color="#eef4ff"
-          scale={3.6}
-          position={[0.4, 5.2, 1.4]}
-          rotation={[Math.PI / 2, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={2.4}
-          color="#f7cfa0"
-          scale={[1.4, 5.5, 1]}
-          position={[3.0, 1.4, -3.2]}
-          target={[0, 0, 0]}
-        />
-      </Environment>
+      {keepPreSunflowerStages && (
+        <Environment resolution={256} frames={1}>
+          <color attach="background" args={["#040814"]} />
+          <Lightformer
+            form="rect"
+            intensity={3.6}
+            color="#dceaff"
+            scale={[1.4, 7.5, 1]}
+            position={[-4.2, 0.8, 2.8]}
+            target={[0, 0, 0]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={3.1}
+            color="#ffe7cc"
+            scale={[1.2, 7.2, 1]}
+            position={[4.2, 0.6, 2.6]}
+            target={[0, 0, 0]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={4.2}
+            color="#4d88ff"
+            scale={[0.8, 6.5, 1]}
+            position={[-2.6, 1.0, -3.8]}
+            target={[0, 0, 0]}
+          />
+          <Lightformer
+            form="ring"
+            intensity={2.8}
+            color="#eef4ff"
+            scale={3.6}
+            position={[0.4, 5.2, 1.4]}
+            rotation={[Math.PI / 2, 0, 0]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={2.4}
+            color="#f7cfa0"
+            scale={[1.4, 5.5, 1]}
+            position={[3.0, 1.4, -3.2]}
+            target={[0, 0, 0]}
+          />
+        </Environment>
+      )}
 
       {/* STAGE 1: Existing Red Bull Can Studio Presentation */}
-      <group ref={canStageRef} name="RedBullStudioStage">
-        <ambientLight ref={studioAmbientRef} intensity={0.22} color="#8ba8d8" />
-        <directionalLight
-          ref={studioKeyRef}
-          position={[3.6, 4.4, 4.2]}
-          intensity={1.75}
-          color="#ffebd2"
-          castShadow
-          shadow-mapSize-width={512}
-          shadow-mapSize-height={512}
-          shadow-camera-near={1}
-          shadow-camera-far={14}
-          shadow-camera-left={-2}
-          shadow-camera-right={2}
-          shadow-camera-top={2.5}
-          shadow-camera-bottom={-2.5}
-          shadow-bias={-0.0004}
-        />
-        <directionalLight
-          ref={studioRimRef}
-          position={[-4.2, 2.8, -2.6]}
-          intensity={2.1}
-          color="#5690ff"
-        />
-        <pointLight
-          ref={studioTopRef}
-          position={[0.3, 3.2, 1.2]}
-          intensity={4.2}
-          distance={8}
-          decay={2}
-          color="#f0f5ff"
-        />
+      {keepPreSunflowerStages && (
+        <group ref={canStageRef} name="RedBullStudioStage">
+          <ambientLight ref={studioAmbientRef} intensity={0.22} color="#8ba8d8" />
+          <directionalLight
+            ref={studioKeyRef}
+            position={[3.6, 4.4, 4.2]}
+            intensity={1.75}
+            color="#ffebd2"
+            castShadow
+            shadow-mapSize-width={512}
+            shadow-mapSize-height={512}
+            shadow-camera-near={1}
+            shadow-camera-far={14}
+            shadow-camera-left={-2}
+            shadow-camera-right={2}
+            shadow-camera-top={2.5}
+            shadow-camera-bottom={-2.5}
+            shadow-bias={-0.0004}
+          />
+          <directionalLight
+            ref={studioRimRef}
+            position={[-4.2, 2.8, -2.6]}
+            intensity={2.1}
+            color="#5690ff"
+          />
+          <pointLight
+            ref={studioTopRef}
+            position={[0.3, 3.2, 1.2]}
+            intensity={4.2}
+            distance={8}
+            decay={2}
+            color="#f0f5ff"
+          />
 
-        <StudioAirMotes
-          visible={phase === "ready" || phase === "loading"}
-          reducedMotion={reducedMotion}
-        />
+          <StudioAirMotes
+            visible={phase === "ready" || phase === "loading"}
+            reducedMotion={reducedMotion}
+          />
 
-        <RedBullCan
-          refs={canRefs}
-          burstAgeRef={burstAgeRef}
-          condensationCount={condensationCount}
-          interactive={phase === "ready"}
-          reducedMotion={reducedMotion}
-          onPullTabInteract={onPullTabInteract}
-          onTabHoverChange={onTabHoverChange}
-          onTexturesReady={handleTexturesReady}
-        />
+          <RedBullCan
+            refs={canRefs}
+            burstAgeRef={burstAgeRef}
+            condensationCount={condensationCount}
+            interactive={phase === "ready"}
+            reducedMotion={reducedMotion}
+            onPullTabInteract={onPullTabInteract}
+            onTabHoverChange={onTabHoverChange}
+            onTexturesReady={handleTexturesReady}
+          />
 
-        <ContactShadows
-          position={[0, -1.44, 0]}
-          opacity={0.55}
-          scale={4.2}
-          blur={2.4}
-          far={2.6}
-          resolution={256}
-          color="#02050f"
-        />
-      </group>
+          <ContactShadows
+            position={[0, -1.44, 0]}
+            opacity={0.55}
+            scale={4.2}
+            blur={2.4}
+            far={2.6}
+            frames={1}
+            resolution={256}
+            color="#02050f"
+          />
+        </group>
+      )}
 
       {/* STAGE 2: Immersive Real-Time 3D Spiral Galaxy, Volumetric Nebulae & Golden Core */}
-      <GalaxyUniverse
-        stateRef={galaxyStateRef}
-        quality={galaxyQuality}
-        reducedMotion={reducedMotion}
-      />
+      {keepPreSunflowerStages && (
+        <GalaxyUniverse
+          stateRef={galaxyStateRef}
+          quality={galaxyQuality}
+          reducedMotion={reducedMotion}
+        />
+      )}
 
       {/* STAGE 3: Existing Pre-Warmed Sunflower Universe + Sweeping Transition Petals */}
       {mountSunflowerPreload && (
         <Suspense fallback={null}>
           <SunflowerUniverseLayer
             controlRef={sunflowerControlRef}
+            cameraBasePoseRef={settledCameraPoseRef}
+            lookOffsetRef={lookOffsetRef}
             tier={tier}
             reducedMotion={reducedMotion}
           />
-          <TransitionPetals
-            sweepAgeRef={petalSweepAgeRef}
+          {keepTransitionPetals && (
+            <TransitionPetals
+              sweepAgeRef={petalSweepAgeRef}
+              reducedMotion={reducedMotion}
+            />
+          )}
+          <VideoMemoryStations3D
+            visible={phase === "sunflower"}
+            currentStationIndex={currentStationIndex}
+            activeVideoMemoryId={activeVideoMemoryId}
+            visitedMemoryIds={visitedMemoryIds}
+            tier={tier}
+            reducedMotion={reducedMotion}
+            onSelectStation={onSelectVideoStation}
+          />
+          <PhotoPolaroids3D
+            visible={phase === "sunflower"}
+            currentStationIndex={currentStationIndex}
+            activePhotoMemoryId={activePhotoMemoryId}
+            anyOverlayOpen={
+              activeVideoMemoryId !== null || activePhotoMemoryId !== null
+            }
+            visitedMemoryIds={visitedMemoryIds}
+            reducedMotion={reducedMotion}
+            onSelectPhoto={onSelectPhotoStation}
+          />
+          <MontageAtmosphere3D
+            visible={
+              phase === "montage" ||
+              phase === "montage_settled" ||
+              phase === "letter" ||
+              (phase === "response" && finalResponseId === "yes")
+            }
+            montageProgressRef={montageProgressRef}
+            tier={tier}
             reducedMotion={reducedMotion}
           />
         </Suspense>
@@ -914,6 +1413,12 @@ function UnifiedInner({
 
 export default function UnifiedJourneyCanvas({
   phase,
+  currentStationIndex,
+  activeVideoMemoryId,
+  activePhotoMemoryId,
+  finalResponseId,
+  visitedMemoryIds,
+  montageProgressRef,
   reducedMotion,
   studioBgRef,
   goldenVeilRef,
@@ -923,6 +1428,9 @@ export default function UnifiedJourneyCanvas({
   onCanSceneReady,
   onCanOpened,
   onJourneyComplete,
+  onFieldEntryComplete,
+  onSelectVideoStation,
+  onSelectPhotoStation,
   onWebGLFailure,
 }: UnifiedJourneyCanvasProps) {
   const [tier, setTier] = useState<QualityTier>("high");
@@ -930,6 +1438,15 @@ export default function UnifiedJourneyCanvas({
     CAN_SCENE_CONFIG.performance.condensationCountHigh
   );
   const [dpr, setDpr] = useState<number>(1.35);
+
+  // Gentle optional one-finger horizontal drag look control (active inside sunflower field)
+  const lookControlRef = useRef<LookControlState>({
+    targetYaw: 0,
+    targetPitch: 0,
+    dragging: false,
+  });
+  const activePointerIdRef = useRef<number | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
     const isMobile = typeof window !== "undefined" && window.innerWidth <= 500;
@@ -945,8 +1462,62 @@ export default function UnifiedJourneyCanvas({
     setDpr(1.15);
   };
 
+  const allowTouchLook =
+    (phase === "field_entry" ||
+      phase === "field_settled" ||
+      phase === "sunflower") &&
+    activeVideoMemoryId === null &&
+    activePhotoMemoryId === null;
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!allowTouchLook || !e.isPrimary) return;
+      if (activePointerIdRef.current !== null) return;
+      activePointerIdRef.current = e.pointerId;
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+      lookControlRef.current.dragging = true;
+    },
+    [allowTouchLook]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!allowTouchLook || activePointerIdRef.current !== e.pointerId) return;
+      const dx = e.clientX - lastPointerRef.current.x;
+      const dy = e.clientY - lastPointerRef.current.y;
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+
+      const lc = lookControlRef.current;
+      // Natural drag-to-pan feel: swipe right turns view gently right, clamped safely
+      lc.targetYaw = Math.max(
+        -FIELD_ENTRY_CONFIG.maxLookYawRad,
+        Math.min(FIELD_ENTRY_CONFIG.maxLookYawRad, lc.targetYaw + dx * 0.0024)
+      );
+      lc.targetPitch = Math.max(
+        -FIELD_ENTRY_CONFIG.maxLookPitchRad,
+        Math.min(FIELD_ENTRY_CONFIG.maxLookPitchRad, lc.targetPitch + dy * 0.0008)
+      );
+    },
+    [allowTouchLook]
+  );
+
+  const handlePointerEnd = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current !== e.pointerId) return;
+    activePointerIdRef.current = null;
+    lookControlRef.current.dragging = false;
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-10 h-full w-full overflow-hidden">
+    <div
+      className={`fixed inset-0 z-10 h-full w-full overflow-hidden ${
+        allowTouchLook ? "touch-none cursor-grab active:cursor-grabbing" : ""
+      }`}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onPointerLeave={handlePointerEnd}
+    >
       <Canvas
         shadows="percentage"
         dpr={dpr}
@@ -983,17 +1554,27 @@ export default function UnifiedJourneyCanvas({
         <Suspense fallback={null}>
           <UnifiedInner
             phase={phase}
+            currentStationIndex={currentStationIndex}
+            activeVideoMemoryId={activeVideoMemoryId}
+            activePhotoMemoryId={activePhotoMemoryId}
+            finalResponseId={finalResponseId}
+            visitedMemoryIds={visitedMemoryIds}
+            montageProgressRef={montageProgressRef}
             reducedMotion={reducedMotion}
             tier={tier}
             condensationCount={condensationCount}
             studioBgRef={studioBgRef}
             goldenVeilRef={goldenVeilRef}
             experienceRootRef={experienceRootRef}
+            lookControlRef={lookControlRef}
             onPullTabInteract={onPullTabInteract}
             onTabHoverChange={onTabHoverChange}
             onCanSceneReady={onCanSceneReady}
             onCanOpened={onCanOpened}
             onJourneyComplete={onJourneyComplete}
+            onFieldEntryComplete={onFieldEntryComplete}
+            onSelectVideoStation={onSelectVideoStation}
+            onSelectPhotoStation={onSelectPhotoStation}
           />
         </Suspense>
       </Canvas>

@@ -1,0 +1,2 @@
+# Drop personal videos here (prefer H.264 MP4 for universal iOS/Android playback; optional WebM).
+# Reference them in src/data/memories.ts as "/media/videos/your-video.mp4".

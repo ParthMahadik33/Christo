@@ -1,0 +1,4 @@
+# Drop optional licensed local audio tracks here:
+#   mulaqat.mp3   (for journey & sunflower field exploration)
+#   maahi-ve.mp3  (for the memory montage)
+# Then update AUDIO_TRACK_CONFIG in src/data/memories.ts.

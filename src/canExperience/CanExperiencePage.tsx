@@ -8,6 +8,15 @@ import { canAudio } from "@/canExperience/canAudio";
 import { CanLoader } from "@/canExperience/components/CanLoader";
 import { CanOverlay } from "@/canExperience/components/CanOverlay";
 import { CanFallback } from "@/canExperience/components/CanFallback";
+import { FieldEntryOverlay } from "@/journey/components/FieldEntryOverlay";
+import { MemoryExplorationHud } from "@/journey/components/MemoryExplorationHud";
+import { VideoMemoryPlayer } from "@/journey/components/VideoMemoryPlayer";
+import { PhotoMemoryViewer } from "@/journey/components/PhotoMemoryViewer";
+import { MemoryMontageOverlay } from "@/journey/components/MemoryMontageOverlay";
+import { LetterSceneOverlay } from "@/journey/components/LetterSceneOverlay";
+import { FinalQuestionOverlay } from "@/journey/components/FinalQuestionOverlay";
+import { getPhotoMemoryById, getVideoMemoryById } from "@/data/memories";
+import type { FinalResponseChoiceId } from "@/data/finalQuestion";
 
 const UnifiedJourneyCanvas = dynamic(
   () => import("@/journey/components/UnifiedJourneyCanvas"),
@@ -17,8 +26,18 @@ const UnifiedJourneyCanvas = dynamic(
 export interface CanExperiencePageProps {
   /** Optional callback invoked once the mechanical can opening completes */
   onCanOpened?: () => void;
-  /** Optional callback invoked once the continuous tunnel journey finishes inside the Sunflower Universe */
+  /** Optional callback invoked once the galaxy exit reaches the sunflower meadow threshold */
   onEnteredSunflowerUniverse?: () => void;
+  /** Optional callback invoked once the guided field walk settles inside the open clearing */
+  onFieldEntryComplete?: () => void;
+  /** Optional callback invoked when the visitor taps Explore after settling in the clearing */
+  onExploreBegin?: () => void;
+  /** Optional callback invoked once the Memory Montage settles and is ready for the future Letter */
+  onMontageComplete?: () => void;
+  /** Optional callback invoked when the visitor chooses Continue after the montage settles */
+  onProceedToLetter?: () => void;
+  /** Optional callback invoked when the visitor finishes the letter and taps Continue */
+  onLetterComplete?: () => void;
 }
 
 function detectWebGLSupport(): boolean {
@@ -40,12 +59,17 @@ function detectWebGLSupport(): boolean {
  * Unified orchestrator for:
  * - Screen 00: Midnight Loader (genuine asset preloading)
  * - Scene 01: Interactive 3D Red Bull Can presentation + mechanical pull-tab opening
- * - Scene 02: Continuous 5-shot real-time 3D journey through the opened aperture & surreal
- *             metallic-to-golden tunnel emerging directly into the existing Sunflower Universe.
+ * - Scene 02: Continuous real-time 3D cosmic galaxy journey emerging into the Sunflower Universe
+ * - Field Entry Walk: Guided cinematic walk along a natural curved path settling in the clearing
  */
 export function CanExperiencePage({
   onCanOpened,
   onEnteredSunflowerUniverse,
+  onFieldEntryComplete,
+  onExploreBegin,
+  onMontageComplete,
+  onProceedToLetter,
+  onLetterComplete,
 }: CanExperiencePageProps) {
   const snapshot = useSyncExternalStore(
     canStateStore.subscribe,
@@ -63,6 +87,7 @@ export function CanExperiencePage({
   const experienceRootRef = useRef<HTMLDivElement>(null);
   const studioBgRef = useRef<HTMLDivElement>(null);
   const goldenVeilRef = useRef<HTMLDivElement>(null);
+  const montageProgressRef = useRef<number>(0);
   const minLoaderStartRef = useRef<number>(0);
 
   useEffect(() => {
@@ -153,8 +178,63 @@ export function CanExperiencePage({
     const remaining = Math.max(0, 750 - elapsed);
     const timer = window.setTimeout(() => {
       canStateStore.markLoaded();
-      // Optional dev-only direct shot scrub (?journeyAt=<seconds>) for visual verification
-      if (params && params.get("journeyAt") !== null) {
+      // Optional dev-only direct scrubs (?journeyAt, ?walkAt, ?memories, ?montage, ?letter, ?question) for verification
+      if (params && params.get("question") !== null) {
+        window.setTimeout(() => {
+          canStateStore.startOpening();
+          canStateStore.startJourney();
+          canStateStore.enterSunflowerUniverse();
+          canStateStore.completeFieldEntry();
+          canStateStore.beginFieldExploration();
+          canStateStore.startMontage();
+          canStateStore.completeMontage();
+          montageProgressRef.current = 1;
+          canStateStore.enterLetter();
+          canStateStore.completeLetter();
+        }, 1200);
+      } else if (params && params.get("letter") !== null) {
+        window.setTimeout(() => {
+          canStateStore.startOpening();
+          canStateStore.startJourney();
+          canStateStore.enterSunflowerUniverse();
+          canStateStore.completeFieldEntry();
+          canStateStore.beginFieldExploration();
+          canStateStore.startMontage();
+          canStateStore.completeMontage();
+          montageProgressRef.current = 1;
+          canStateStore.enterLetter();
+        }, 1200);
+      } else if (
+        params &&
+        (params.get("montage") !== null || params.get("montageAt") !== null)
+      ) {
+        window.setTimeout(() => {
+          canStateStore.startOpening();
+          canStateStore.startJourney();
+          canStateStore.enterSunflowerUniverse();
+          canStateStore.completeFieldEntry();
+          canStateStore.beginFieldExploration();
+          canStateStore.startMontage();
+        }, 1200);
+      } else if (params && params.get("memories") !== null) {
+        window.setTimeout(() => {
+          canStateStore.startOpening();
+          canStateStore.startJourney();
+          canStateStore.enterSunflowerUniverse();
+          canStateStore.completeFieldEntry();
+          canStateStore.beginFieldExploration();
+          const stationParam = Number(params.get("station"));
+          if (Number.isFinite(stationParam) && stationParam >= 0) {
+            canStateStore.setCurrentStationIndex(stationParam);
+          }
+        }, 1200);
+      } else if (params && params.get("walkAt") !== null) {
+        window.setTimeout(() => {
+          canStateStore.startOpening();
+          canStateStore.startJourney();
+          canStateStore.enterSunflowerUniverse();
+        }, 1200);
+      } else if (params && params.get("journeyAt") !== null) {
         window.setTimeout(() => {
           canStateStore.startOpening();
           canStateStore.startJourney();
@@ -187,13 +267,21 @@ export function CanExperiencePage({
     if (webglAvailable === false) {
       canAudio.playCanOpenSound();
       window.setTimeout(() => {
+        if (studioBgRef.current) studioBgRef.current.style.opacity = "0";
         canStateStore.startJourney();
         canStateStore.enterSunflowerUniverse();
+        canStateStore.completeFieldEntry();
         onCanOpened?.();
         onEnteredSunflowerUniverse?.();
+        onFieldEntryComplete?.();
       }, 900);
     }
-  }, [webglAvailable, onCanOpened, onEnteredSunflowerUniverse]);
+  }, [
+    webglAvailable,
+    onCanOpened,
+    onEnteredSunflowerUniverse,
+    onFieldEntryComplete,
+  ]);
 
   /** Triggered strictly AFTER pull-tab mechanical opening completes -> starts Scene 02 continuous journey */
   const handleCanOpened = useCallback(() => {
@@ -201,11 +289,87 @@ export function CanExperiencePage({
     canStateStore.startJourney();
   }, [onCanOpened]);
 
-  /** Triggered once Shot 05 smoothly decelerates into the existing Sunflower Universe */
+  /** Triggered when the galaxy exit reaches the sunflower meadow threshold -> begins guided field walk */
   const handleJourneyComplete = useCallback(() => {
     canStateStore.enterSunflowerUniverse();
     onEnteredSunflowerUniverse?.();
   }, [onEnteredSunflowerUniverse]);
+
+  /** Triggered once the guided field walk decelerates and settles inside the open clearing */
+  const handleFieldEntryComplete = useCallback(() => {
+    canStateStore.completeFieldEntry();
+    onFieldEntryComplete?.();
+  }, [onFieldEntryComplete]);
+
+  /** Triggered when the visitor activates the settled Explore affordance */
+  const handleExploreBegin = useCallback(() => {
+    canStateStore.beginFieldExploration();
+    onExploreBegin?.();
+  }, [onExploreBegin]);
+
+  const handleSelectClearing = useCallback((index: number) => {
+    canStateStore.setCurrentStationIndex(index);
+  }, []);
+
+  const handleOpenVideoMemory = useCallback((id: string) => {
+    canAudio.unlock();
+    canStateStore.openVideoMemory(id);
+  }, []);
+
+  const handleCloseVideoMemory = useCallback(() => {
+    canStateStore.closeVideoMemory();
+  }, []);
+
+  const handleOpenPhotoMemory = useCallback((id: string) => {
+    canStateStore.openPhotoMemory(id);
+  }, []);
+
+  const handleClosePhotoMemory = useCallback(() => {
+    canStateStore.closePhotoMemory();
+  }, []);
+
+  const handleStartMontage = useCallback(() => {
+    canAudio.unlock();
+    montageProgressRef.current = 0;
+    canAudio.crossfadeToTrack("maahiVe", 2400);
+    canStateStore.startMontage();
+  }, []);
+
+  const handleMontageComplete = useCallback(() => {
+    canStateStore.completeMontage();
+    onMontageComplete?.();
+  }, [onMontageComplete]);
+
+  const handleBackToFieldFromMontage = useCallback(() => {
+    canAudio.crossfadeToTrack("mulaqat", 1800);
+    canStateStore.returnToFieldFromMontage();
+  }, []);
+
+  const handleProceedToLetter = useCallback(() => {
+    montageProgressRef.current = 1;
+    canStateStore.enterLetter();
+    onProceedToLetter?.();
+  }, [onProceedToLetter]);
+
+  const handleLetterComplete = useCallback(() => {
+    canStateStore.completeLetter();
+    onLetterComplete?.();
+  }, [onLetterComplete]);
+
+  const handleBackToMontageFromLetter = useCallback(() => {
+    canStateStore.returnToMontageFromLetter();
+  }, []);
+
+  const handleSelectFinalResponse = useCallback((choiceId: FinalResponseChoiceId) => {
+    canStateStore.selectFinalResponse(choiceId);
+  }, []);
+
+  const handleBackToLetterFromQuestion = useCallback(() => {
+    canStateStore.returnToLetterFromQuestion();
+  }, []);
+
+  const activeVideoEntry = getVideoMemoryById(snapshot.activeVideoMemoryId);
+  const activePhotoEntry = getPhotoMemoryById(snapshot.activePhotoMemoryId);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = canStateStore.toggleMute();
@@ -230,6 +394,13 @@ export function CanExperiencePage({
       ref={experienceRootRef}
       data-experience="can-scene-01"
       data-phase={snapshot.phase}
+      data-field-entry-complete={snapshot.fieldEntryCompleted ? "true" : "false"}
+      data-montage-complete={snapshot.montageCompleted ? "true" : "false"}
+      data-letter-complete={snapshot.letterCompleted ? "true" : "false"}
+      data-final-response={snapshot.finalResponseId ?? ""}
+      data-station-index={String(snapshot.currentStationIndex)}
+      data-active-video={snapshot.activeVideoMemoryId ?? ""}
+      data-active-photo={snapshot.activePhotoMemoryId ?? ""}
       data-tab-hovered={tabHovered ? "true" : "false"}
       className="relative h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#040917] select-none"
     >
@@ -266,6 +437,12 @@ export function CanExperiencePage({
       {webglAvailable === true && assetsReady && (
         <UnifiedJourneyCanvas
           phase={snapshot.phase}
+          currentStationIndex={snapshot.currentStationIndex}
+          activeVideoMemoryId={snapshot.activeVideoMemoryId}
+          activePhotoMemoryId={snapshot.activePhotoMemoryId}
+          finalResponseId={snapshot.finalResponseId}
+          visitedMemoryIds={snapshot.visitedMemoryIds}
+          montageProgressRef={montageProgressRef}
           reducedMotion={reducedMotion}
           studioBgRef={studioBgRef}
           goldenVeilRef={goldenVeilRef}
@@ -275,6 +452,9 @@ export function CanExperiencePage({
           onCanSceneReady={handleCanSceneReady}
           onCanOpened={handleCanOpened}
           onJourneyComplete={handleJourneyComplete}
+          onFieldEntryComplete={handleFieldEntryComplete}
+          onSelectVideoStation={handleOpenVideoMemory}
+          onSelectPhotoStation={handleOpenPhotoMemory}
           onWebGLFailure={handleWebGLFailure}
         />
       )}
@@ -304,6 +484,70 @@ export function CanExperiencePage({
         onPullTab={handlePullTab}
         onToggleMute={handleToggleMute}
         onRestart={handleRestart}
+      />
+
+      {/* Settled Clearing Explore Affordance (shown only after guided field walk completes) */}
+      <FieldEntryOverlay
+        phase={snapshot.phase}
+        reducedMotion={reducedMotion}
+        onExplore={handleExploreBegin}
+      />
+
+      {/* Progressive Video & Photo Memory Clearing Navigation */}
+      <MemoryExplorationHud
+        phase={snapshot.phase}
+        currentStationIndex={snapshot.currentStationIndex}
+        activeVideoMemoryId={snapshot.activeVideoMemoryId}
+        activePhotoMemoryId={snapshot.activePhotoMemoryId}
+        visitedMemoryIds={snapshot.visitedMemoryIds}
+        reducedMotion={reducedMotion}
+        onSelectClearing={handleSelectClearing}
+        onOpenCurrentMemory={handleOpenVideoMemory}
+        onOpenPhotoMemory={handleOpenPhotoMemory}
+        onStartMontage={handleStartMontage}
+      />
+
+      {/* Choreographed Memory Montage & Calm Finale Settle */}
+      <MemoryMontageOverlay
+        phase={snapshot.phase}
+        reducedMotion={reducedMotion}
+        montageProgressRef={montageProgressRef}
+        onMontageComplete={handleMontageComplete}
+        onReplayMontage={handleStartMontage}
+        onBackToField={handleBackToFieldFromMontage}
+        onProceedToLetter={handleProceedToLetter}
+      />
+
+      {/* Scene 05 — Intimate Personal Letter over the Quiet Sunflower Clearing */}
+      <LetterSceneOverlay
+        phase={snapshot.phase}
+        reducedMotion={reducedMotion}
+        onContinueToQuestion={handleLetterComplete}
+        onBackToMontage={handleBackToMontageFromLetter}
+      />
+
+      {/* Scene 06 — Final Question & Respectful Local-Only Responses */}
+      <FinalQuestionOverlay
+        phase={snapshot.phase}
+        finalResponseId={snapshot.finalResponseId}
+        reducedMotion={reducedMotion}
+        onSelectResponse={handleSelectFinalResponse}
+        onBackToLetter={handleBackToLetterFromQuestion}
+      />
+
+      {/* Expanded In-World HTML5 Video Memory Frame */}
+      <VideoMemoryPlayer
+        entry={activeVideoEntry}
+        reducedMotion={reducedMotion}
+        onClose={handleCloseVideoMemory}
+      />
+
+      {/* Crisp Swipeable Cream Polaroid Photo Viewer */}
+      <PhotoMemoryViewer
+        entry={activePhotoEntry}
+        reducedMotion={reducedMotion}
+        onSelectPhoto={handleOpenPhotoMemory}
+        onClose={handleClosePhotoMemory}
       />
 
       {/* Screen 00 Full-Screen Midnight Loader */}

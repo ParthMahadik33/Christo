@@ -1,0 +1,3 @@
+# Prevent search engines from indexing personal photos, videos, or letter content by default.
+User-agent: *
+Disallow: /

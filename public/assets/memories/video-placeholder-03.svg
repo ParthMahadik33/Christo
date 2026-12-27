@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600">
+  <defs>
+    <radialGradient id="bg3" cx="50%" cy="28%" r="78%">
+      <stop offset="0%" stop-color="#f6c68c"/>
+      <stop offset="48%" stop-color="#b47558"/>
+      <stop offset="100%" stop-color="#352427"/>
+    </radialGradient>
+    <radialGradient id="sun3" cx="50%" cy="24%" r="36%">
+      <stop offset="0%" stop-color="#fff3d6" stop-opacity="0.66"/>
+      <stop offset="58%" stop-color="#f0b065" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f0b065" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vign3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1316" stop-opacity="0.14"/>
+      <stop offset="58%" stop-color="#1e1316" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#160e10" stop-opacity="0.58"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#bg3)"/>
+  <rect width="960" height="600" fill="url(#sun3)"/>
+  <path d="M0 426 Q240 398 480 420 T960 406 L960 600 L0 600 Z" fill="#32231b" fill-opacity="0.34"/>
+  <path d="M0 474 Q300 448 610 472 T960 458 L960 600 L0 600 Z" fill="#221913" fill-opacity="0.48"/>
+  <g stroke="#fff1d8" stroke-opacity="0.24" fill="none" stroke-width="1.2">
+    <rect x="28" y="28" width="904" height="544" rx="2"/>
+    <circle cx="745" cy="212" r="48"/>
+    <circle cx="745" cy="212" r="18"/>
+    <path d="M745 260 C742 330 734 398 724 470"/>
+  </g>
+  <rect width="960" height="600" fill="url(#vign3)"/>
+  <text x="58" y="76" fill="#fff6e6" fill-opacity="0.72" font-family="Georgia, serif" font-size="16" letter-spacing="5">MEMORY CLEARING 03</text>
+  <text x="58" y="518" fill="#fff7ea" fill-opacity="0.92" font-family="Georgia, serif" font-style="italic" font-size="30" letter-spacing="0.6">Video Memory 03</text>
+  <text x="58" y="548" fill="#f7e4c5" fill-opacity="0.76" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3.2">YOUR VIDEO GOES HERE</text>
+</svg>

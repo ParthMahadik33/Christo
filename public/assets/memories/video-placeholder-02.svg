@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600">
+  <defs>
+    <radialGradient id="bg2" cx="68%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#f4cf99"/>
+      <stop offset="46%" stop-color="#be865c"/>
+      <stop offset="100%" stop-color="#3c2b23"/>
+    </radialGradient>
+    <radialGradient id="sun2" cx="70%" cy="26%" r="38%">
+      <stop offset="0%" stop-color="#fff6e0" stop-opacity="0.68"/>
+      <stop offset="55%" stop-color="#f3be72" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f3be72" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vign2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#201511" stop-opacity="0.14"/>
+      <stop offset="58%" stop-color="#201511" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#17100c" stop-opacity="0.58"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#bg2)"/>
+  <rect width="960" height="600" fill="url(#sun2)"/>
+  <path d="M0 416 Q290 444 570 402 T960 426 L960 600 L0 600 Z" fill="#36281a" fill-opacity="0.34"/>
+  <path d="M0 468 Q340 486 640 452 T960 472 L960 600 L0 600 Z" fill="#251d13" fill-opacity="0.46"/>
+  <g stroke="#fff2da" stroke-opacity="0.24" fill="none" stroke-width="1.2">
+    <rect x="28" y="28" width="904" height="544" rx="2"/>
+    <circle cx="195" cy="196" r="52"/>
+    <circle cx="195" cy="196" r="20"/>
+    <path d="M195 248 C200 322 212 390 222 470"/>
+    <path d="M206 346 C238 328 264 334 278 352 C256 365 228 362 206 346 Z"/>
+  </g>
+  <rect width="960" height="600" fill="url(#vign2)"/>
+  <text x="58" y="76" fill="#fff6e6" fill-opacity="0.72" font-family="Georgia, serif" font-size="16" letter-spacing="5">MEMORY CLEARING 02</text>
+  <text x="58" y="518" fill="#fff7ea" fill-opacity="0.92" font-family="Georgia, serif" font-style="italic" font-size="30" letter-spacing="0.6">Video Memory 02</text>
+  <text x="58" y="548" fill="#f7e4c5" fill-opacity="0.76" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3.2">YOUR VIDEO GOES HERE</text>
+</svg>

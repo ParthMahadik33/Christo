@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600">
+  <defs>
+    <radialGradient id="bg1" cx="34%" cy="32%" r="78%">
+      <stop offset="0%" stop-color="#f6d59d"/>
+      <stop offset="48%" stop-color="#d29b68"/>
+      <stop offset="100%" stop-color="#4e3727"/>
+    </radialGradient>
+    <radialGradient id="sun1" cx="30%" cy="28%" r="36%">
+      <stop offset="0%" stop-color="#fff8e5" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#f7c873" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f7c873" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vign1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#261912" stop-opacity="0.14"/>
+      <stop offset="58%" stop-color="#261912" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#1b120d" stop-opacity="0.56"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#bg1)"/>
+  <rect width="960" height="600" fill="url(#sun1)"/>
+  <!-- Subtle horizon & botanical sunflower line silhouette -->
+  <path d="M0 430 Q260 392 520 422 T960 404 L960 600 L0 600 Z" fill="#3a2c1c" fill-opacity="0.34"/>
+  <path d="M0 478 Q310 448 620 470 T960 456 L960 600 L0 600 Z" fill="#2a2114" fill-opacity="0.46"/>
+  <g stroke="#fff3dc" stroke-opacity="0.24" fill="none" stroke-width="1.2">
+    <rect x="28" y="28" width="904" height="544" rx="2"/>
+    <circle cx="775" cy="185" r="56"/>
+    <circle cx="775" cy="185" r="22"/>
+    <path d="M775 241 C772 315 760 385 748 470"/>
+    <path d="M766 340 C735 322 710 326 694 344 C714 358 742 356 766 340 Z"/>
+  </g>
+  <rect width="960" height="600" fill="url(#vign1)"/>
+  <text x="58" y="76" fill="#fff6e6" fill-opacity="0.72" font-family="Georgia, serif" font-size="16" letter-spacing="5">MEMORY CLEARING 01</text>
+  <text x="58" y="518" fill="#fff7ea" fill-opacity="0.92" font-family="Georgia, serif" font-style="italic" font-size="30" letter-spacing="0.6">Video Memory 01</text>
+  <text x="58" y="548" fill="#f7e4c5" fill-opacity="0.76" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3.2">YOUR VIDEO GOES HERE</text>
+</svg>

@@ -1,0 +1,2 @@
+# Drop personal photos here (prefer WebP or AVIF, ~1200-1600px max edge).
+# Reference them in src/data/memories.ts as "/media/photos/your-photo.webp".

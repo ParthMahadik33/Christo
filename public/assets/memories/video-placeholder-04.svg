@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600">
+  <defs>
+    <radialGradient id="bg4" cx="42%" cy="32%" r="82%">
+      <stop offset="0%" stop-color="#f2c48c"/>
+      <stop offset="46%" stop-color="#9e6d68"/>
+      <stop offset="100%" stop-color="#282338"/>
+    </radialGradient>
+    <radialGradient id="sun4" cx="40%" cy="28%" r="36%">
+      <stop offset="0%" stop-color="#fff4da" stop-opacity="0.64"/>
+      <stop offset="56%" stop-color="#f1b470" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#f1b470" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vign4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171422" stop-opacity="0.16"/>
+      <stop offset="58%" stop-color="#171422" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#110e18" stop-opacity="0.6"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#bg4)"/>
+  <rect width="960" height="600" fill="url(#sun4)"/>
+  <path d="M0 422 Q280 390 540 426 T960 400 L960 600 L0 600 Z" fill="#2c2321" fill-opacity="0.34"/>
+  <path d="M0 472 Q330 444 630 470 T960 452 L960 600 L0 600 Z" fill="#1e1819" fill-opacity="0.5"/>
+  <g stroke="#fff2da" stroke-opacity="0.24" fill="none" stroke-width="1.2">
+    <rect x="28" y="28" width="904" height="544" rx="2"/>
+    <circle cx="230" cy="205" r="46"/>
+    <circle cx="230" cy="205" r="18"/>
+    <path d="M230 251 C234 322 242 394 252 470"/>
+  </g>
+  <rect width="960" height="600" fill="url(#vign4)"/>
+  <text x="58" y="76" fill="#fff6e6" fill-opacity="0.72" font-family="Georgia, serif" font-size="16" letter-spacing="5">MEMORY CLEARING 04</text>
+  <text x="58" y="518" fill="#fff7ea" fill-opacity="0.92" font-family="Georgia, serif" font-style="italic" font-size="30" letter-spacing="0.6">Video Memory 04</text>
+  <text x="58" y="548" fill="#f7e4c5" fill-opacity="0.76" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3.2">YOUR VIDEO GOES HERE</text>
+</svg>

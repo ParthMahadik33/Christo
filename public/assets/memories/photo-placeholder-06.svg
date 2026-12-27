@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <radialGradient id="p6bg" cx="46%" cy="30%" r="84%">
+      <stop offset="0%" stop-color="#f7d5a0"/>
+      <stop offset="48%" stop-color="#b57d6e"/>
+      <stop offset="100%" stop-color="#453d56"/>
+    </radialGradient>
+    <radialGradient id="p6sun" cx="46%" cy="28%" r="36%">
+      <stop offset="0%" stop-color="#fff6e6" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#f3c18a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#p6bg)"/>
+  <rect width="600" height="600" fill="url(#p6sun)"/>
+  <path d="M0 434 Q190 402 380 430 T600 408 L600 600 L0 600 Z" fill="#463839" fill-opacity="0.34"/>
+  <path d="M0 490 Q230 464 440 488 T600 472 L600 600 L0 600 Z" fill="#30272a" fill-opacity="0.46"/>
+  <g stroke="#fff4e4" stroke-opacity="0.45" fill="none" stroke-width="1.5">
+    <circle cx="300" cy="236" r="46"/>
+    <circle cx="300" cy="236" r="18"/>
+    <path d="M300 282 C298 360 294 428 290 518"/>
+    <path d="M296 382 C328 366 352 372 366 390 C344 402 318 398 296 382 Z"/>
+  </g>
+</svg>

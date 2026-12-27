@@ -23,16 +23,35 @@ import {
 import { SunflowerField } from "@/scene01/components/SunflowerField";
 import { Atmosphere } from "@/scene01/components/Atmosphere";
 
+export interface SunflowerCameraPose {
+  px: number;
+  py: number;
+  pz: number;
+  lx: number;
+  ly: number;
+  lz: number;
+  fov: number;
+}
+
+export interface SunflowerLookOffset {
+  yaw: number;
+  pitch: number;
+}
+
 export interface SunflowerLayerControl {
   visible: boolean;
-  /** 0 = dark/off during can & early tunnel, 1 = full natural dawn/day/night sunflower lighting */
+  /** 0 = dark/off during can & galaxy flight, 1 = full natural dawn/day/night sunflower lighting */
   lightBlend: number;
-  /** True once Shot 05 finishes and gentle living camera breathing takes over */
+  /** True once the guided field walk settles and gentle living camera breathing takes over */
   ownsCamera: boolean;
 }
 
 interface SunflowerUniverseLayerProps {
   controlRef: React.MutableRefObject<SunflowerLayerControl>;
+  /** Optional settled camera anchor pose (defaults to SCENE_01_CONFIG entry pose when omitted) */
+  cameraBasePoseRef?: React.MutableRefObject<SunflowerCameraPose | null>;
+  /** Optional damped horizontal/vertical look offset from gentle one-finger drag */
+  lookOffsetRef?: React.MutableRefObject<SunflowerLookOffset>;
   tier: QualityTier;
   reducedMotion: boolean;
   onPreloaded?: () => void;
@@ -46,6 +65,8 @@ interface SunflowerUniverseLayerProps {
  */
 export function SunflowerUniverseLayer({
   controlRef,
+  cameraBasePoseRef,
+  lookOffsetRef,
   tier,
   reducedMotion,
   onPreloaded,
@@ -61,6 +82,9 @@ export function SunflowerUniverseLayer({
   const fillLightRef = useRef<THREE.DirectionalLight>(null);
   const fogInstanceRef = useRef<THREE.Fog>(new THREE.Fog("#f0c9b2", 15, 68));
   const lookTargetRef = useRef(new THREE.Vector3());
+  const lookDirRef = useRef(new THREE.Vector3());
+  const upAxisRef = useRef(new THREE.Vector3(0, 1, 0));
+  const rightAxisRef = useRef(new THREE.Vector3());
   const preloadedFiredRef = useRef(false);
   const arrivedStartRef = useRef<number | null>(null);
 
@@ -295,42 +319,63 @@ export function SunflowerUniverseLayer({
       fillLightRef.current.intensity = env.fillIntensity * blend;
     }
 
-    // 3. Apply aerial perspective fog smoothly once inside/exiting portal
+    // 3. Apply aerial perspective fog & exposure smoothly once inside the sunflower universe
     if (blend > 0.35) {
       fogInstanceRef.current.color.copy(env.fogColor);
       fogInstanceRef.current.near = env.fogNear;
       fogInstanceRef.current.far = env.fogFar;
       scene.fog = fogInstanceRef.current;
     }
-    if (ctrl.ownsCamera) {
+    if (blend >= 0.95) {
       gl.toneMappingExposure = env.exposure;
       scene.background = env.fogColor;
-
-      // 4. Seamless handoff from Shot 05 deceleration into gentle living meadow breathing
+    }
+    if (ctrl.ownsCamera) {
+      // 4. Seamless handoff from guided field walk deceleration into calm living breathing at the clearing
       if (arrivedStartRef.current === null) {
         arrivedStartRef.current = now;
       }
-      const easeIn = Math.min(1, (now - arrivedStartRef.current) / 2200);
-      const driftScale = (reducedMotion ? 0.1 : 1.0) * easeIn;
+      const easeIn = Math.min(1, (now - arrivedStartRef.current) / 2400);
+      const driftScale = (reducedMotion ? 0.08 : 1.0) * easeIn;
       const tDrift = ((now - arrivedStartRef.current) / 1000) * SCENE_01_CONFIG.camera.driftSpeed;
-      const dx = Math.sin(tDrift) * SCENE_01_CONFIG.camera.driftX * driftScale;
-      const dy = (Math.cos(tDrift * 0.73) - 1) * SCENE_01_CONFIG.camera.driftY * driftScale;
+      const dx = Math.sin(tDrift) * (SCENE_01_CONFIG.camera.driftX * 0.45) * driftScale;
+      const dy = (Math.cos(tDrift * 0.73) - 1) * (SCENE_01_CONFIG.camera.driftY * 0.5) * driftScale;
 
-      camera.position.set(
-        camSpec.position[0] + dx,
-        camSpec.position[1] + dy,
-        camSpec.position[2]
-      );
-      lookTargetRef.current.set(
-        camSpec.lookAt[0] + dx * 0.2,
-        camSpec.lookAt[1],
-        camSpec.lookAt[2]
-      );
+      const base = cameraBasePoseRef?.current;
+      const bx = base ? base.px : camSpec.position[0];
+      const by = base ? base.py : camSpec.position[1];
+      const bz = base ? base.pz : camSpec.position[2];
+      const blx = base ? base.lx : camSpec.lookAt[0];
+      const bly = base ? base.ly : camSpec.lookAt[1];
+      const blz = base ? base.lz : camSpec.lookAt[2];
+      const bfov = base ? base.fov : camSpec.fov;
+
+      camera.position.set(bx + dx, by + dy, bz);
+      lookTargetRef.current.set(blx + dx * 0.2, bly, blz);
+
+      // Apply optional gentle one-finger look offset cleanly around world-up & right axes
+      const lo = lookOffsetRef?.current;
+      if (lo && (Math.abs(lo.yaw) > 0.0002 || Math.abs(lo.pitch) > 0.0002)) {
+        lookDirRef.current.subVectors(lookTargetRef.current, camera.position);
+        const dist = lookDirRef.current.length();
+        if (dist > 0.01) {
+          lookDirRef.current.normalize();
+          lookDirRef.current.applyAxisAngle(upAxisRef.current, lo.yaw);
+          rightAxisRef.current.crossVectors(lookDirRef.current, upAxisRef.current).normalize();
+          if (rightAxisRef.current.lengthSq() > 0.001) {
+            lookDirRef.current.applyAxisAngle(rightAxisRef.current, lo.pitch);
+          }
+          lookTargetRef.current
+            .copy(camera.position)
+            .addScaledVector(lookDirRef.current, dist);
+        }
+      }
+
       camera.lookAt(lookTargetRef.current);
 
       const persp = camera as THREE.PerspectiveCamera;
-      if (persp.isPerspectiveCamera && Math.abs(persp.fov - camSpec.fov) > 0.05) {
-        persp.fov = camSpec.fov;
+      if (persp.isPerspectiveCamera && Math.abs(persp.fov - bfov) > 0.05) {
+        persp.fov = bfov;
         persp.updateProjectionMatrix();
       }
     }

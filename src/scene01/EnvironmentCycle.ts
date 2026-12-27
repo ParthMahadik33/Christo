@@ -271,6 +271,7 @@ class SharedSceneClock {
   private elapsedSeconds = 0;
   private lastNowMs: number | null = null;
   private paused = false;
+  private goldenHourLocked = false;
   private speedMultiplier = 1;
   private initializedFromUrl = false;
   public readonly state: InterpolatedEnvironment = createInterpolatedEnvironment();
@@ -313,6 +314,11 @@ class SharedSceneClock {
     }
   }
 
+  /** Gently settles and holds the existing cycle at warm Golden Hour (t = 0.60) for the Final Question */
+  public setGoldenHourLock(locked: boolean): void {
+    this.goldenHourLocked = locked;
+  }
+
   public tick(nowMs: number, reducedMotion: boolean): InterpolatedEnvironment {
     this.maybeApplyDevUrlParams();
     if (this.paused) {
@@ -326,8 +332,19 @@ class SharedSceneClock {
     const rawDeltaSec = Math.min(0.1, Math.max(0, (nowMs - this.lastNowMs) / 1000));
     this.lastNowMs = nowMs;
 
-    const motionFactor = reducedMotion ? 0.25 : 1.0;
-    this.elapsedSeconds += rawDeltaSec * this.speedMultiplier * motionFactor;
+    if (this.goldenHourLocked) {
+      const duration = SCENE_01_CONFIG.cycleDurationSeconds;
+      const targetSec = duration * 0.6; // Exact approved Golden Hour keyframe
+      const curMod = ((this.elapsedSeconds % duration) + duration) % duration;
+      let diff = targetSec - curMod;
+      if (diff > duration * 0.5) diff -= duration;
+      if (diff < -duration * 0.5) diff += duration;
+      const k = 1 - Math.exp(-rawDeltaSec * (reducedMotion ? 8 : 2.6));
+      this.elapsedSeconds += diff * k;
+    } else {
+      const motionFactor = reducedMotion ? 0.25 : 1.0;
+      this.elapsedSeconds += rawDeltaSec * this.speedMultiplier * motionFactor;
+    }
 
     return evaluateEnvironmentCycle(
       this.elapsedSeconds,

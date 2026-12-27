@@ -1,21 +1,32 @@
 import { JOURNEY_CONFIG } from "@/journey/journeyConfig";
+import { AUDIO_TRACK_CONFIG } from "@/data/memories";
+
+export type AudioTrackKey = "mulaqat" | "maahiVe";
 
 /**
- * Gesture-gated Web Audio soundscape controller:
+ * Gesture-gated Web Audio & multi-track crossfading soundscape manager:
  * 1. Can opening: crisp metallic tab crack + pressurized CO2 hiss + fizz.
- * 2. Shot 01 -> 03 (Tunnel Journey): fizz fades out, atmospheric entry whoosh sweeps into
- *    a resonant metallic cobalt ambience that gradually warms into radiant harmonics.
- * 3. Shot 04 -> 05 (Portal Reveal -> Sunflower Universe): warm golden transition shimmer
- *    crossfading into optional licensed destination track (e.g. Mulaqat by Prateek Kuhad
- *    if supplied locally) or an original warm sunrise harmonic pad.
+ * 2. Cosmic Galaxy Journey: soft celestial pad + whoosh + golden sunrise shimmer.
+ * 3. Named configurable tracks (`mulaqat` for journey/field, `maahiVe` for montage)
+ *    with smooth crossfades, play/pause, mute persistence, and subtle ambient fallback
+ *    when licensed local audio files are not yet supplied.
  */
 class CanAudioController {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private muted = false;
-  private bgTrackUrl: string | null = JOURNEY_CONFIG.destinationTrackUrl;
-  private bgAudioEl: HTMLAudioElement | null = null;
+  private musicPaused = false;
+  private videoDucked = false;
+  private trackUrls: Record<AudioTrackKey, string | null> = {
+    mulaqat: AUDIO_TRACK_CONFIG.mulaqat ?? JOURNEY_CONFIG.destinationTrackUrl,
+    maahiVe: AUDIO_TRACK_CONFIG.maahiVe,
+  };
+  private trackEls: Partial<Record<AudioTrackKey, HTMLAudioElement>> = {};
+  private currentTrackKey: AudioTrackKey | null = null;
+  private fadeRafId: number | null = null;
   private activeNodes: AudioNode[] = [];
+  private montageAmbientGain: GainNode | null = null;
+  private montageAmbientNodes: AudioNode[] = [];
 
   public unlock(): void {
     if (typeof window === "undefined") return;
@@ -38,11 +49,28 @@ class CanAudioController {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.08);
+    this.applyOutputGain();
+    (Object.values(this.trackEls) as HTMLAudioElement[]).forEach((el) => {
+      el.muted = muted;
+    });
+  }
+
+  /** Softly ducks ambient sunrise audio whenever a personal video memory plays with sound */
+  public setVideoDucking(ducked: boolean): void {
+    if (this.videoDucked === ducked) return;
+    this.videoDucked = ducked;
+    this.applyOutputGain();
+    const activeEl = this.currentTrackKey ? this.trackEls[this.currentTrackKey] : null;
+    if (activeEl) {
+      activeEl.volume = ducked ? 0.08 : 0.45;
     }
-    if (this.bgAudioEl) {
-      this.bgAudioEl.muted = muted;
+  }
+
+  private applyOutputGain(): void {
+    if (this.ctx && this.masterGain) {
+      const target =
+        this.muted || this.musicPaused ? 0 : this.videoDucked ? 0.14 : 0.72;
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.14);
     }
   }
 
@@ -50,11 +78,73 @@ class CanAudioController {
     return this.muted;
   }
 
+  public isMusicPaused(): boolean {
+    return this.musicPaused;
+  }
+
+  public pauseMusic(): void {
+    this.musicPaused = true;
+    const activeEl = this.currentTrackKey ? this.trackEls[this.currentTrackKey] : null;
+    if (activeEl && !activeEl.paused) {
+      activeEl.pause();
+    }
+    this.applyOutputGain();
+  }
+
+  public resumeMusic(): void {
+    this.musicPaused = false;
+    this.applyOutputGain();
+    const activeEl = this.currentTrackKey ? this.trackEls[this.currentTrackKey] : null;
+    if (activeEl && !this.muted && activeEl.paused) {
+      void activeEl.play().catch(() => {
+        // Ignore browser policy errors
+      });
+    }
+  }
+
+  public configureTrack(key: AudioTrackKey, url: string | null): void {
+    this.trackUrls[key] = url;
+  }
+
   public configureBackgroundMusic(url: string | null): void {
-    this.bgTrackUrl = url;
+    this.trackUrls.mulaqat = url;
+  }
+
+  public stopMontageAmbience(fadeSec = 0.9): void {
+    if (this.ctx && this.montageAmbientGain) {
+      try {
+        const now = this.ctx.currentTime;
+        this.montageAmbientGain.gain.cancelScheduledValues(now);
+        this.montageAmbientGain.gain.setTargetAtTime(0.0001, now, fadeSec * 0.35);
+      } catch {
+        // Ignore audio scheduling errors
+      }
+    }
+    const nodesToClean = this.montageAmbientNodes;
+    this.montageAmbientNodes = [];
+    this.montageAmbientGain = null;
+    if (typeof window !== "undefined" && nodesToClean.length > 0) {
+      window.setTimeout(() => {
+        for (const node of nodesToClean) {
+          try {
+            if ("stop" in node && typeof (node as OscillatorNode).stop === "function") {
+              (node as OscillatorNode).stop();
+            }
+            node.disconnect();
+          } catch {
+            // Ignore already stopped nodes
+          }
+        }
+      }, Math.round(fadeSec * 1100));
+    }
   }
 
   public stopJourneyAmbience(): void {
+    if (this.fadeRafId !== null && typeof window !== "undefined") {
+      cancelAnimationFrame(this.fadeRafId);
+      this.fadeRafId = null;
+    }
+    this.stopMontageAmbience(0.2);
     for (const node of this.activeNodes) {
       try {
         if ("stop" in node && typeof (node as OscillatorNode).stop === "function") {
@@ -66,10 +156,12 @@ class CanAudioController {
       }
     }
     this.activeNodes = [];
-    if (this.bgAudioEl) {
-      this.bgAudioEl.pause();
-      this.bgAudioEl.currentTime = 0;
-    }
+    (Object.values(this.trackEls) as HTMLAudioElement[]).forEach((el) => {
+      el.pause();
+      el.currentTime = 0;
+    });
+    this.currentTrackKey = null;
+    this.musicPaused = false;
   }
 
   /** Step 2-4 of can opening: metallic tab snap + pressurized CO2 hiss + fizz */
@@ -224,34 +316,140 @@ class CanAudioController {
     }
   }
 
-  /** Crossfades in optional licensed destination track (e.g. Mulaqat by Prateek Kuhad) when configured */
+  /** Crossfades in optional licensed `mulaqat` track when entering the Sunflower Universe */
   public startDestinationMusic(): void {
-    if (this.muted || !this.bgTrackUrl || typeof window === "undefined") return;
-    try {
-      if (!this.bgAudioEl) {
-        this.bgAudioEl = new Audio(this.bgTrackUrl);
-        this.bgAudioEl.loop = true;
+    this.crossfadeToTrack("mulaqat", 2400);
+  }
+
+  /**
+   * Smoothly crossfades to a named soundtrack (`mulaqat` or `maahiVe`).
+   * If the requested local audio file is not yet configured (`null`), smoothly fades out
+   * any previous track and optionally plays a subtle warm ambient pad for the montage.
+   */
+  public crossfadeToTrack(key: AudioTrackKey, fadeMs = 2200): void {
+    if (typeof window === "undefined") return;
+    const prevKey = this.currentTrackKey;
+    const prevEl = prevKey && prevKey !== key ? this.trackEls[prevKey] ?? null : null;
+    const targetUrl = this.trackUrls[key];
+
+    if (this.fadeRafId !== null) {
+      cancelAnimationFrame(this.fadeRafId);
+      this.fadeRafId = null;
+    }
+
+    // Stop any previous synthetic montage pad if leaving montage
+    if (key !== "maahiVe") {
+      this.stopMontageAmbience(1.1);
+    }
+
+    // Case 1: Licensed local audio file supplied -> smooth HTMLAudio crossfade
+    if (targetUrl) {
+      try {
+        let nextEl = this.trackEls[key];
+        if (!nextEl) {
+          nextEl = new Audio(targetUrl);
+          nextEl.loop = true;
+          nextEl.preload = "auto";
+          this.trackEls[key] = nextEl;
+        }
+        nextEl.muted = this.muted;
+        const targetVol = this.videoDucked ? 0.08 : 0.45;
+        const startPrevVol = prevEl ? prevEl.volume : 0;
+        nextEl.volume = 0.005;
+        this.currentTrackKey = key;
+        this.musicPaused = false;
+
+        if (!this.muted) {
+          void nextEl.play().catch(() => {
+            // Gracefully stay silent if browser blocks playback or file is missing
+          });
+        }
+
+        const startMs = performance.now();
+        const step = (now: number) => {
+          const frac = Math.min(1, (now - startMs) / Math.max(200, fadeMs));
+          const smooth = frac * frac * (3 - 2 * frac);
+          if (nextEl) {
+            nextEl.volume = 0.005 + smooth * (targetVol - 0.005);
+          }
+          if (prevEl) {
+            prevEl.volume = Math.max(0, startPrevVol * (1 - smooth));
+          }
+          if (frac < 1) {
+            this.fadeRafId = requestAnimationFrame(step);
+          } else {
+            this.fadeRafId = null;
+            if (prevEl) {
+              prevEl.pause();
+            }
+          }
+        };
+        this.fadeRafId = requestAnimationFrame(step);
+        return;
+      } catch {
+        // Fall through cleanly to subtle ambient fallback
       }
-      this.bgAudioEl.muted = this.muted;
-      this.bgAudioEl.volume = 0.01;
-      void this.bgAudioEl
-        .play()
-        .then(() => {
-          // Gentle 2.4s fade-in
-          const start = performance.now();
-          const step = () => {
-            if (!this.bgAudioEl) return;
-            const frac = Math.min(1, (performance.now() - start) / 2400);
-            this.bgAudioEl.volume = 0.01 + frac * 0.44;
-            if (frac < 1) requestAnimationFrame(step);
-          };
-          requestAnimationFrame(step);
-        })
-        .catch(() => {
-          // Gracefully ignore if browser policy or missing file blocks playback
-        });
-    } catch {
-      // Ignore audio errors
+    }
+
+    // Case 2: No local track configured -> fade out any previous track cleanly
+    if (prevEl) {
+      const startPrevVol = prevEl.volume;
+      const startMs = performance.now();
+      const stepOut = (now: number) => {
+        const frac = Math.min(1, (now - startMs) / Math.max(200, fadeMs));
+        prevEl.volume = Math.max(0, startPrevVol * (1 - frac));
+        if (frac < 1) {
+          this.fadeRafId = requestAnimationFrame(stepOut);
+        } else {
+          this.fadeRafId = null;
+          prevEl.pause();
+        }
+      };
+      this.fadeRafId = requestAnimationFrame(stepOut);
+    }
+    this.currentTrackKey = key;
+    this.musicPaused = false;
+
+    // Optional whisper-soft golden ambient chord pad for montage when `maahiVe` is not yet supplied
+    if (key === "maahiVe") {
+      this.startMontageAmbience();
+    }
+  }
+
+  /** Subtle warm golden-hour ambient chord fallback when `maahiVe` audio file is not yet supplied */
+  private startMontageAmbience(): void {
+    if (typeof window === "undefined") return;
+    this.stopMontageAmbience(0.25);
+    this.unlock();
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    if (!ctx || !dest) return;
+
+    const now = ctx.currentTime;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(640, now);
+    filter.frequency.exponentialRampToValueAtTime(1180, now + 6.0);
+
+    const padGain = ctx.createGain();
+    padGain.gain.setValueAtTime(0.0001, now);
+    padGain.gain.linearRampToValueAtTime(0.095, now + 2.8);
+
+    filter.connect(padGain);
+    padGain.connect(dest);
+
+    this.montageAmbientGain = padGain;
+    this.montageAmbientNodes = [filter, padGain];
+
+    // Warm, calm Fmaj9 nostalgic sunlit voicing (F2, C3, G3, A3, E4)
+    const freqs = [87.31, 130.81, 196.0, 220.0, 329.63];
+    for (const freq of freqs) {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.connect(filter);
+      osc.start(now);
+      this.montageAmbientNodes.push(osc);
     }
   }
 

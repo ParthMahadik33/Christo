@@ -1,0 +1,2 @@
+# Drop video poster thumbnails here (WebP or JPEG, matching each video's aspect ratio).
+# Reference them in src/data/memories.ts as "/media/posters/your-poster.webp".

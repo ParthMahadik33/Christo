@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
-import type { CanExperiencePhase } from "@/canExperience/canStateStore";
+import {
+  isInSunflowerField,
+  type CanExperiencePhase,
+} from "@/canExperience/canStateStore";
 
 interface CanOverlayProps {
   phase: CanExperiencePhase;
@@ -95,14 +98,14 @@ export function CanOverlay({
   }, [phase, onPullTab]);
 
   const showPrimaryChrome = phase === "ready" || phase === "opening";
-  const isInSunflowers = phase === "sunflower";
+  const isInSunflowers = isInSunflowerField(phase);
 
   return (
     <>
-      {/* Minimal elegant bare sound icon in upper-right corner (adapts gently to bright dawn sky) */}
+      {/* Minimal elegant bare sound icon in upper-right corner (always reachable above overlays) */}
       {phase !== "loading" && (
         <div
-          className="fixed right-4 z-30 sm:right-6"
+          className="fixed right-4 z-40 sm:right-6"
           style={{
             top: "max(calc(env(safe-area-inset-top, 0px) + 14px), 16px)",
           }}
