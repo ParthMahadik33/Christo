@@ -22,6 +22,10 @@ import {
 } from "@/scene01/components/SunflowerHero";
 import { SunflowerField } from "@/scene01/components/SunflowerField";
 import { Atmosphere } from "@/scene01/components/Atmosphere";
+import {
+  MemorySunflowers3D,
+  type FocusedFlowerPlaybackControl,
+} from "@/journey/components/MemorySunflowers3D";
 
 export interface SunflowerCameraPose {
   px: number;
@@ -52,6 +56,12 @@ interface SunflowerUniverseLayerProps {
   cameraBasePoseRef?: React.MutableRefObject<SunflowerCameraPose | null>;
   /** Optional damped horizontal/vertical look offset from gentle one-finger drag */
   lookOffsetRef?: React.MutableRefObject<SunflowerLookOffset>;
+  /** Memory Sunflowers integration (same botanical species, materials & wind uniforms) */
+  showMemoryFlowers?: boolean;
+  memoryFlowersInteractive?: boolean;
+  focusedMemoryFlowerId?: string | null;
+  onSelectMemoryFlower?: (id: string) => void;
+  onFocusedFlowerControlChange?: (ctrl: FocusedFlowerPlaybackControl | null) => void;
   tier: QualityTier;
   reducedMotion: boolean;
   onPreloaded?: () => void;
@@ -67,6 +77,11 @@ export function SunflowerUniverseLayer({
   controlRef,
   cameraBasePoseRef,
   lookOffsetRef,
+  showMemoryFlowers = false,
+  memoryFlowersInteractive = false,
+  focusedMemoryFlowerId = null,
+  onSelectMemoryFlower,
+  onFocusedFlowerControlChange,
   tier,
   reducedMotion,
   onPreloaded,
@@ -336,7 +351,8 @@ export function SunflowerUniverseLayer({
         arrivedStartRef.current = now;
       }
       const easeIn = Math.min(1, (now - arrivedStartRef.current) / 2400);
-      const driftScale = (reducedMotion ? 0.08 : 1.0) * easeIn;
+      const focusDamp = focusedMemoryFlowerId ? 0.08 : 1.0;
+      const driftScale = (reducedMotion ? 0.08 : 1.0) * easeIn * focusDamp;
       const tDrift = ((now - arrivedStartRef.current) / 1000) * SCENE_01_CONFIG.camera.driftSpeed;
       const dx = Math.sin(tDrift) * (SCENE_01_CONFIG.camera.driftX * 0.45) * driftScale;
       const dy = (Math.cos(tDrift * 0.73) - 1) * (SCENE_01_CONFIG.camera.driftY * 0.5) * driftScale;
@@ -439,6 +455,20 @@ export function SunflowerUniverseLayer({
         materials={sunflowerMaterials}
         castShadow={tierConfig.castShadows}
       />
+
+      {showMemoryFlowers && onSelectMemoryFlower && (
+        <MemorySunflowers3D
+          visible={showMemoryFlowers}
+          interactive={memoryFlowersInteractive}
+          focusedMemoryId={focusedMemoryFlowerId}
+          materials={sunflowerMaterials}
+          sharedUniforms={sharedUniforms}
+          castShadow={tierConfig.castShadows}
+          tier={tier}
+          onSelectFlower={onSelectMemoryFlower}
+          onFocusedControlChange={onFocusedFlowerControlChange}
+        />
+      )}
 
       <Atmosphere
         envRef={envRef}

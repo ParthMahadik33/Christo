@@ -4,6 +4,11 @@ import {
   VIDEO_MEMORIES,
   type StationCameraPose,
 } from "@/data/memories";
+import {
+  MEMORY_WALK_PATH,
+  getEnabledMemoryFlowers,
+  getMemoryWalkX,
+} from "@/data/memoryFlowers";
 
 /**
  * Shared deterministic path & open clearing layout for the Sunflower Field Entry Walk.
@@ -123,24 +128,19 @@ export function getPathWearFactor(x: number, z: number): number {
 
   const clearingFactor = getClearingFactor(x, z, -0.25) * 0.78;
 
-  // Soft dappled clearing floor inside each progressive memory station clearing
-  let stationFloor = 0;
-  for (let i = 0; i < VIDEO_MEMORIES.length; i++) {
-    const m = VIDEO_MEMORIES[i];
-    const sx = m.position[0];
-    const sz = m.position[2];
-    const r = m.clearingRadius * 0.92;
-    const dx = x - sx;
-    const dz = z - sz;
-    const dist = Math.sqrt(dx * dx + dz * dz);
-    if (dist < r) {
-      const u = 1 - dist / r;
-      const smooth = u * u * (3 - 2 * u) * 0.65;
-      if (smooth > stationFloor) stationFloor = smooth;
+  // Soft understated meandering footway along the guided memory-sunflower walk
+  let memoryWalkWear = 0;
+  if (z <= MEMORY_WALK_PATH.startZ + 0.5 && z >= MEMORY_WALK_PATH.endZ - 0.8) {
+    const walkX = getMemoryWalkX(z);
+    const halfW = 0.64 + organicEdgeNoise(x * 1.3, z * 1.3) * 0.14;
+    const dist = Math.abs(x - walkX);
+    if (dist < halfW * 1.45) {
+      const u = Math.max(0, Math.min(1, 1 - dist / (halfW * 1.45)));
+      memoryWalkWear = u * u * (3 - 2 * u) * 0.72;
     }
   }
 
-  return Math.max(pathFactor, clearingFactor, stationFloor);
+  return Math.max(pathFactor, clearingFactor, memoryWalkWear);
 }
 
 /** Shortest squared distance from 2D point (px, pz) to line segment (ax, az)-(bx, bz) */
@@ -197,47 +197,153 @@ export function isInsideWalkClearance(x: number, z: number): boolean {
     }
   }
 
-  // 3. Progressive video-memory station clearings, sightlines & gentle connecting route
-  for (let i = 0; i < VIDEO_MEMORIES.length; i++) {
-    const m = VIDEO_MEMORIES[i];
-    const sx = m.position[0];
-    const sz = m.position[2];
-    const vx = m.clearingView.portrait.position[0];
-    const vz = m.clearingView.portrait.position[2];
-
-    // Intimate clearing around the memory frame itself
-    const frameClearR = m.clearingRadius * (0.76 + organicEdgeNoise(x, z) * 0.08);
-    const dx = x - sx;
-    const dz = z - sz;
-    if (dx * dx + dz * dz < frameClearR * frameClearR) {
-      return true;
-    }
-
-    // Clear sightline corridor from the station's camera vantage to the floating frame
-    if (distSqToSegment2D(x, z, vx, vz, sx, sz) < 1.38 * 1.38) {
-      return true;
-    }
-
-    // Clear walking corridor between consecutive station camera vantages
-    if (i > 0) {
-      const prev = VIDEO_MEMORIES[i - 1].clearingView.portrait.position;
-      if (distSqToSegment2D(x, z, prev[0], prev[2], vx, vz) < 1.12 * 1.12) {
-        return true;
-      }
-    }
-  }
-
-  // 4. Tiny intimate breathing pocket around each suspended Polaroid keepsake (so stems don't pierce the card)
-  for (let i = 0; i < PHOTO_MEMORIES.length; i++) {
-    const p = PHOTO_MEMORIES[i];
-    const dx = x - p.position[0];
-    const dz = z - p.position[2];
-    if (dx * dx + dz * dz < 0.72 * 0.72) {
+  // 3. Clear meandering walking corridor through the Memory Sunflowers (z: -5.85 -> -27.2)
+  if (z <= MEMORY_WALK_PATH.startZ + 0.8 && z >= MEMORY_WALK_PATH.endZ - 1.2) {
+    const walkX = getMemoryWalkX(z);
+    const walkHalfWidth = 0.96 + organicEdgeNoise(x, z) * 0.08;
+    if (Math.abs(x - walkX) < walkHalfWidth) {
       return true;
     }
   }
+
+  // 4. Natural breathing pocket around each Memory Sunflower so normal flowers surround
+  //    it organically without clipping through its circular video disk or petals
+  const enabledFlowers = getEnabledMemoryFlowers();
+  for (let i = 0; i < enabledFlowers.length; i++) {
+    const mf = enabledFlowers[i];
+    const dx = x - mf.position[0];
+    const dz = z - mf.position[2];
+    const r = 0.94 * (mf.scale ?? 1.25);
+    if (dx * dx + dz * dz < r * r) {
+      return true;
+    }
+  }
+
+  // Keep references to legacy manifest arrays tree-shake-safe if unused
+  void PHOTO_MEMORIES;
+  void VIDEO_MEMORIES;
+  void distSqToSegment2D;
 
   return false;
+}
+
+/**
+ * Samples the guided human-eye-level camera pose along the continuous Memory Sunflower walk
+ * (`u` in [0, 1], flowing seamlessly from the entry clearing at `z = -5.85` to `z = -27.2`).
+ */
+export function sampleMemoryWalkPose(
+  u: number,
+  isPortrait: boolean,
+  reducedMotion: boolean
+): {
+  px: number;
+  py: number;
+  pz: number;
+  lx: number;
+  ly: number;
+  lz: number;
+  fov: number;
+} {
+  const c = Math.max(0, Math.min(1, u));
+  const pz =
+    MEMORY_WALK_PATH.startZ +
+    (MEMORY_WALK_PATH.endZ - MEMORY_WALK_PATH.startZ) * c;
+  const pxBase = getMemoryWalkX(pz);
+  const groundY = getWalkTerrainHeight(pxBase, pz);
+  const eyeHeight = isPortrait ? 1.56 : 1.52;
+
+  // Ultra-subtle natural human walking drift (zero bobbing / nausea)
+  const motionMask = reducedMotion ? 0 : Math.sin(c * Math.PI);
+  const stepPhase = c * Math.PI * 10.0;
+  const lateralDrift = Math.sin(stepPhase) * 0.022 * motionMask;
+  const vertBreath = Math.sin(stepPhase * 2.0) * 0.008 * motionMask;
+
+  const px = pxBase + lateralDrift;
+  const py = groundY + eyeHeight + vertBreath;
+
+  // Smoothly anticipate the gentle bend ahead so upcoming memory flowers enter naturally
+  const lookAheadZ = Math.max(MEMORY_WALK_PATH.endZ - 5.0, pz - 5.2);
+  const lx = getMemoryWalkX(Math.max(MEMORY_WALK_PATH.endZ, lookAheadZ)) * 0.85;
+  const lookGroundY = getWalkTerrainHeight(lx, lookAheadZ);
+  const ly = lookGroundY + (isPortrait ? 1.52 : 1.48);
+
+  return {
+    px,
+    py,
+    pz,
+    lx,
+    ly,
+    lz: lookAheadZ,
+    fov: isPortrait ? 47 : 41,
+  };
+}
+
+/**
+ * Computes a comfortable close-up camera pose looking directly into a tapped Memory Sunflower's
+ * circular video center without leaving the field or cutting away.
+ */
+export function computeMemoryFlowerFocusPose(
+  flower: {
+    position: [number, number, number];
+    rotation?: [number, number, number];
+    scale?: number;
+  },
+  isPortrait: boolean
+): {
+  px: number;
+  py: number;
+  pz: number;
+  lx: number;
+  ly: number;
+  lz: number;
+  fov: number;
+} {
+  const scale = flower.scale ?? 1.28;
+  const rotX = flower.rotation?.[0] ?? 0.02;
+  const rotY = flower.rotation?.[1] ?? 0;
+  const rotZ = flower.rotation?.[2] ?? 0;
+  const groundY = getWalkTerrainHeight(flower.position[0], flower.position[2]) - 0.04;
+  // Exact head center in flower local space (stem top at y=1.42, nodding neck z=+0.09)
+  // Three.js default Euler("XYZ") matrix is Rx * Ry * Rz (apply Rz, then Ry, then Rx)
+  const ly0 = 1.42 * scale;
+  const lz0 = 0.09 * scale;
+  // Rz
+  const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
+  const x1 = -ly0 * sz;
+  const y1 = ly0 * cz;
+  const z1 = lz0;
+  // Ry
+  const cy = Math.cos(rotY), sy = Math.sin(rotY);
+  const x2 = x1 * cy + z1 * sy;
+  const y2 = y1;
+  const z2 = -x1 * sy + z1 * cy;
+  // Rx
+  const cx = Math.cos(rotX), sx = Math.sin(rotX);
+  const rx = x2;
+  const ry = y2 * cx - z2 * sx;
+  const rz = y2 * sx + z2 * cx;
+
+  const headX = flower.position[0] + rx;
+  const headY = groundY + flower.position[1] + ry;
+  const headZ = flower.position[2] + rz;
+
+  // Place camera directly along the flower's front normal at a comfortable viewing distance
+  // Portrait phones frame the full circular video + golden petals + surrounding field context even at peak sway
+  const dist = isPortrait ? 2.02 * scale : 1.62 * scale;
+  const px = headX + Math.sin(rotY) * dist;
+  const pz = headZ + Math.cos(rotY) * dist;
+  // Gently match the flower's subtle upward tilt (~12 deg)
+  const py = headY + 0.16 * scale;
+
+  return {
+    px,
+    py,
+    pz,
+    lx: headX,
+    ly: headY - (isPortrait ? 0.025 : 0.01),
+    lz: headZ,
+    fov: isPortrait ? 44 : 38,
+  };
 }
 
 /**

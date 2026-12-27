@@ -20,17 +20,17 @@ import {
 import { canAudio } from "@/canExperience/canAudio";
 import {
   FIELD_ENTRY_CONFIG,
+  computeMemoryFlowerFocusPose,
   easeFieldWalkToSettle,
   easeGalaxyExitToWalk,
   getWalkTerrainHeight,
-  resolveStationCameraPose,
   sampleFieldEntryPose,
+  sampleMemoryWalkPose,
 } from "@/scene01/fieldPathMath";
 import {
-  VIDEO_MEMORIES,
-  getPhotoMemoryById,
-  getVideoMemoryById,
-} from "@/data/memories";
+  MEMORY_WALK_PATH,
+  getMemoryFlowerById,
+} from "@/data/memoryFlowers";
 import type { FinalResponseChoiceId } from "@/data/finalQuestion";
 import { sharedSceneClock } from "@/scene01/EnvironmentCycle";
 import {
@@ -42,9 +42,8 @@ import {
   type GalaxyAnimState,
 } from "@/journey/components/GalaxyUniverse";
 import { TransitionPetals } from "@/journey/components/TransitionPetals";
-import { VideoMemoryStations3D } from "@/journey/components/VideoMemoryStations3D";
-import { PhotoPolaroids3D } from "@/journey/components/PhotoPolaroids3D";
 import { MontageAtmosphere3D } from "@/journey/components/MontageAtmosphere3D";
+import type { FocusedFlowerPlaybackControl } from "@/journey/components/MemorySunflowers3D";
 import {
   SunflowerUniverseLayer,
   type SunflowerCameraPose,
@@ -54,11 +53,9 @@ import {
 
 export interface UnifiedJourneyCanvasProps {
   phase: CanExperiencePhase;
-  currentStationIndex: number;
-  activeVideoMemoryId: string | null;
-  activePhotoMemoryId: string | null;
+  focusedMemoryFlowerId: string | null;
+  memoryWalkPaused: boolean;
   finalResponseId: FinalResponseChoiceId | null;
-  visitedMemoryIds: readonly string[];
   montageProgressRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
   studioBgRef: React.RefObject<HTMLDivElement | null>;
@@ -70,8 +67,9 @@ export interface UnifiedJourneyCanvasProps {
   onCanOpened: () => void;
   onJourneyComplete: () => void;
   onFieldEntryComplete: () => void;
-  onSelectVideoStation: (id: string) => void;
-  onSelectPhotoStation: (id: string) => void;
+  onSelectMemoryFlower: (id: string) => void;
+  onFocusedFlowerControlChange: (ctrl: FocusedFlowerPlaybackControl | null) => void;
+  onMemoryWalkComplete: () => void;
   onWebGLFailure: () => void;
 }
 
@@ -83,11 +81,9 @@ interface LookControlState {
 
 interface UnifiedInnerProps {
   phase: CanExperiencePhase;
-  currentStationIndex: number;
-  activeVideoMemoryId: string | null;
-  activePhotoMemoryId: string | null;
+  focusedMemoryFlowerId: string | null;
+  memoryWalkPaused: boolean;
   finalResponseId: FinalResponseChoiceId | null;
-  visitedMemoryIds: readonly string[];
   montageProgressRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
   tier: QualityTier;
@@ -102,8 +98,9 @@ interface UnifiedInnerProps {
   onCanOpened: () => void;
   onJourneyComplete: () => void;
   onFieldEntryComplete: () => void;
-  onSelectVideoStation: (id: string) => void;
-  onSelectPhotoStation: (id: string) => void;
+  onSelectMemoryFlower: (id: string) => void;
+  onFocusedFlowerControlChange: (ctrl: FocusedFlowerPlaybackControl | null) => void;
+  onMemoryWalkComplete: () => void;
 }
 
 function StudioAirMotes({
@@ -189,11 +186,9 @@ function StudioAirMotes({
 
 function UnifiedInner({
   phase,
-  currentStationIndex,
-  activeVideoMemoryId,
-  activePhotoMemoryId,
+  focusedMemoryFlowerId,
+  memoryWalkPaused,
   finalResponseId,
-  visitedMemoryIds,
   montageProgressRef,
   reducedMotion,
   tier,
@@ -208,8 +203,9 @@ function UnifiedInner({
   onCanOpened,
   onJourneyComplete,
   onFieldEntryComplete,
-  onSelectVideoStation,
-  onSelectPhotoStation,
+  onSelectMemoryFlower,
+  onFocusedFlowerControlChange,
+  onMemoryWalkComplete,
 }: UnifiedInnerProps) {
   const { camera, scene, size } = useThree();
   const isPortrait = size.height >= size.width;
@@ -258,6 +254,8 @@ function UnifiedInner({
   const journeyTlRef = useRef<gsap.core.Timeline | null>(null);
   const fieldWalkTlRef = useRef<gsap.core.Timeline | null>(null);
   const exploreGlideTweenRef = useRef<gsap.core.Tween | null>(null);
+  const memoryWalkProgressRef = useRef<number>(0);
+  const memoryWalkNotifiedRef = useRef<boolean>(false);
   const studioLightsGainRef = useRef(1);
 
   const camStateRef = useRef({
@@ -277,9 +275,10 @@ function UnifiedInner({
     scoredPanelPivot,
   };
 
-  // Optional dev-only URL scrubs (?journeyAt=<sec> or ?walkAt=<sec>) for exact shot verification
+  // Optional dev-only URL scrubs (?journeyAt, ?walkAt, ?walkProgress) for exact shot verification
   const devScrubSecRef = useRef<number | null>(null);
   const devWalkScrubSecRef = useRef<number | null>(null);
+  const devWalkProgressScrubRef = useRef<number | null>(null);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -295,6 +294,14 @@ function UnifiedInner({
       const n = Number(rawWalk);
       if (Number.isFinite(n) && n >= 0) {
         devWalkScrubSecRef.current = n;
+      }
+    }
+    const rawWalkProg = params.get("walkProgress");
+    if (rawWalkProg !== null) {
+      const n = Number(rawWalkProg);
+      if (Number.isFinite(n) && n >= 0 && n <= 1) {
+        devWalkProgressScrubRef.current = n;
+        memoryWalkProgressRef.current = n;
       }
     }
   }, []);
@@ -338,6 +345,8 @@ function UnifiedInner({
     petalSweepAgeRef.current = -1;
     studioLightsGainRef.current = 1;
     settledCameraPoseRef.current = null;
+    memoryWalkProgressRef.current = devWalkProgressScrubRef.current ?? 0;
+    memoryWalkNotifiedRef.current = false;
     lookOffsetRef.current.yaw = 0;
     lookOffsetRef.current.pitch = 0;
     lookControlRef.current.targetYaw = 0;
@@ -887,9 +896,11 @@ function UnifiedInner({
   }, [phase, isPortrait, reducedMotion]);
 
   // =========================================================================
-  // PHASE D — MEMORY CLEARING EXPLORATION & IN-WORLD STATION FOCUS GLIDES
-  // Smoothly guides the camera between progressive memory clearings and focuses
-  // cleanly onto a tapped video memory frame (returning to the exact clearing on close).
+  // PHASE D — MEMORY SUNFLOWER WALK & TAP-TO-FOCUS CAMERA EASE
+  // When walking (`focusedMemoryFlowerId === null`), `useFrame` gently guides the
+  // camera along the curved sunflower route. When a memory sunflower is tapped,
+  // GSAP smoothly pauses the walk and eases closer directly to the circular video flower
+  // without cutting away from the field; closing glides right back to the saved path spot.
   // =========================================================================
   useEffect(() => {
     if (phase !== "sunflower") return;
@@ -903,66 +914,51 @@ function UnifiedInner({
     sunflowerControlRef.current.lightBlend = 1.0;
     sunflowerControlRef.current.ownsCamera = true;
 
-    const activeVideoEntry = getVideoMemoryById(activeVideoMemoryId);
-    const activePhotoEntry = activeVideoEntry
-      ? null
-      : getPhotoMemoryById(activePhotoMemoryId);
-    const stationEntry =
-      activeVideoEntry ?? VIDEO_MEMORIES[currentStationIndex] ?? VIDEO_MEMORIES[0];
-    if (!stationEntry) return;
+    exploreGlideTweenRef.current?.kill();
 
-    const isFocusedMedia = Boolean(activeVideoEntry || activePhotoEntry);
-    const poseSpec = activeVideoEntry
-      ? isPortrait
-        ? activeVideoEntry.focusView.portrait
-        : activeVideoEntry.focusView.landscape
-      : activePhotoEntry
-        ? isPortrait
-          ? activePhotoEntry.focusView.portrait
-          : activePhotoEntry.focusView.landscape
-        : isPortrait
-          ? stationEntry.clearingView.portrait
-          : stationEntry.clearingView.landscape;
+    const focusedFlower = getMemoryFlowerById(focusedMemoryFlowerId);
+    if (focusedFlower) {
+      const targetPose = computeMemoryFlowerFocusPose(focusedFlower, isPortrait);
+      lookControlRef.current.targetYaw = 0;
+      lookControlRef.current.targetPitch = 0;
+      lookControlRef.current.dragging = false;
 
-    const targetPose = resolveStationCameraPose(poseSpec);
+      if (!settledCameraPoseRef.current) {
+        settledCameraPoseRef.current = { ...targetPose };
+        return;
+      }
 
-    if (!settledCameraPoseRef.current) {
-      settledCameraPoseRef.current = { ...targetPose };
-      return;
+      const proxy = { ...settledCameraPoseRef.current };
+      exploreGlideTweenRef.current = gsap.to(proxy, {
+        px: targetPose.px,
+        py: targetPose.py,
+        pz: targetPose.pz,
+        lx: targetPose.lx,
+        ly: targetPose.ly,
+        lz: targetPose.lz,
+        fov: targetPose.fov,
+        duration: reducedMotion ? 0.35 : 0.88,
+        ease: "power2.out",
+        onUpdate: () => {
+          settledCameraPoseRef.current = { ...proxy };
+        },
+      });
+      return () => {
+        exploreGlideTweenRef.current?.kill();
+      };
     }
 
-    // Gently re-center any horizontal drag offset as we glide into the new clearing or keepsake
-    lookControlRef.current.targetYaw = 0;
-    lookControlRef.current.targetPitch = 0;
-    lookControlRef.current.dragging = false;
-
-    exploreGlideTweenRef.current?.kill();
-    const proxy = { ...settledCameraPoseRef.current };
-    const duration = reducedMotion ? 0.35 : isFocusedMedia ? 0.8 : 1.25;
-
-    exploreGlideTweenRef.current = gsap.to(proxy, {
-      px: targetPose.px,
-      py: targetPose.py,
-      pz: targetPose.pz,
-      lx: targetPose.lx,
-      ly: targetPose.ly,
-      lz: targetPose.lz,
-      fov: targetPose.fov,
-      duration,
-      ease: isFocusedMedia ? "power2.out" : "power2.inOut",
-      onUpdate: () => {
-        settledCameraPoseRef.current = { ...proxy };
-      },
-    });
-
-    return () => {
-      exploreGlideTweenRef.current?.kill();
-    };
+    // Returning to or starting the guided memory walk: seed pose if missing
+    if (!settledCameraPoseRef.current) {
+      settledCameraPoseRef.current = sampleMemoryWalkPose(
+        memoryWalkProgressRef.current,
+        isPortrait,
+        reducedMotion
+      );
+    }
   }, [
     phase,
-    currentStationIndex,
-    activeVideoMemoryId,
-    activePhotoMemoryId,
+    focusedMemoryFlowerId,
     isPortrait,
     reducedMotion,
     studioBgRef,
@@ -1023,6 +1019,47 @@ function UnifiedInner({
     }
     if (petalSweepAgeRef.current >= 0 && devScrubSecRef.current === null) {
       petalSweepAgeRef.current += dt;
+    }
+
+    // PHASE D — Continuous guided gentle walk through the Memory Sunflowers
+    if (phase === "sunflower" && focusedMemoryFlowerId === null) {
+      if (
+        !memoryWalkPaused &&
+        !reducedMotion &&
+        devWalkProgressScrubRef.current === null &&
+        memoryWalkProgressRef.current < 1
+      ) {
+        memoryWalkProgressRef.current = Math.min(
+          1,
+          memoryWalkProgressRef.current + dt / MEMORY_WALK_PATH.walkDurationSec
+        );
+        if (
+          memoryWalkProgressRef.current >= 0.995 &&
+          !memoryWalkNotifiedRef.current
+        ) {
+          memoryWalkNotifiedRef.current = true;
+          onMemoryWalkComplete();
+        }
+      }
+
+      const targetWalkPose = sampleMemoryWalkPose(
+        memoryWalkProgressRef.current,
+        isPortrait,
+        reducedMotion
+      );
+      if (!settledCameraPoseRef.current) {
+        settledCameraPoseRef.current = { ...targetWalkPose };
+      } else {
+        const k = 1 - Math.exp(-dt * (reducedMotion ? 8 : 3.4));
+        const cur = settledCameraPoseRef.current;
+        cur.px += (targetWalkPose.px - cur.px) * k;
+        cur.py += (targetWalkPose.py - cur.py) * k;
+        cur.pz += (targetWalkPose.pz - cur.pz) * k;
+        cur.lx += (targetWalkPose.lx - cur.lx) * k;
+        cur.ly += (targetWalkPose.ly - cur.ly) * k;
+        cur.lz += (targetWalkPose.lz - cur.lz) * k;
+        cur.fov += (targetWalkPose.fov - cur.fov) * k;
+      }
     }
 
     // PHASE E — Memory Montage rising pullback, slow sweeping parallax & calm finale settle
@@ -1365,6 +1402,15 @@ function UnifiedInner({
             controlRef={sunflowerControlRef}
             cameraBasePoseRef={settledCameraPoseRef}
             lookOffsetRef={lookOffsetRef}
+            showMemoryFlowers={
+              phase === "field_entry" ||
+              phase === "field_settled" ||
+              phase === "sunflower"
+            }
+            memoryFlowersInteractive={phase === "sunflower"}
+            focusedMemoryFlowerId={focusedMemoryFlowerId}
+            onSelectMemoryFlower={onSelectMemoryFlower}
+            onFocusedFlowerControlChange={onFocusedFlowerControlChange}
             tier={tier}
             reducedMotion={reducedMotion}
           />
@@ -1374,26 +1420,6 @@ function UnifiedInner({
               reducedMotion={reducedMotion}
             />
           )}
-          <VideoMemoryStations3D
-            visible={phase === "sunflower"}
-            currentStationIndex={currentStationIndex}
-            activeVideoMemoryId={activeVideoMemoryId}
-            visitedMemoryIds={visitedMemoryIds}
-            tier={tier}
-            reducedMotion={reducedMotion}
-            onSelectStation={onSelectVideoStation}
-          />
-          <PhotoPolaroids3D
-            visible={phase === "sunflower"}
-            currentStationIndex={currentStationIndex}
-            activePhotoMemoryId={activePhotoMemoryId}
-            anyOverlayOpen={
-              activeVideoMemoryId !== null || activePhotoMemoryId !== null
-            }
-            visitedMemoryIds={visitedMemoryIds}
-            reducedMotion={reducedMotion}
-            onSelectPhoto={onSelectPhotoStation}
-          />
           <MontageAtmosphere3D
             visible={
               phase === "montage" ||
@@ -1413,11 +1439,9 @@ function UnifiedInner({
 
 export default function UnifiedJourneyCanvas({
   phase,
-  currentStationIndex,
-  activeVideoMemoryId,
-  activePhotoMemoryId,
+  focusedMemoryFlowerId,
+  memoryWalkPaused,
   finalResponseId,
-  visitedMemoryIds,
   montageProgressRef,
   reducedMotion,
   studioBgRef,
@@ -1429,8 +1453,9 @@ export default function UnifiedJourneyCanvas({
   onCanOpened,
   onJourneyComplete,
   onFieldEntryComplete,
-  onSelectVideoStation,
-  onSelectPhotoStation,
+  onSelectMemoryFlower,
+  onFocusedFlowerControlChange,
+  onMemoryWalkComplete,
   onWebGLFailure,
 }: UnifiedJourneyCanvasProps) {
   const [tier, setTier] = useState<QualityTier>("high");
@@ -1466,8 +1491,7 @@ export default function UnifiedJourneyCanvas({
     (phase === "field_entry" ||
       phase === "field_settled" ||
       phase === "sunflower") &&
-    activeVideoMemoryId === null &&
-    activePhotoMemoryId === null;
+    focusedMemoryFlowerId === null;
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1554,11 +1578,9 @@ export default function UnifiedJourneyCanvas({
         <Suspense fallback={null}>
           <UnifiedInner
             phase={phase}
-            currentStationIndex={currentStationIndex}
-            activeVideoMemoryId={activeVideoMemoryId}
-            activePhotoMemoryId={activePhotoMemoryId}
+            focusedMemoryFlowerId={focusedMemoryFlowerId}
+            memoryWalkPaused={memoryWalkPaused}
             finalResponseId={finalResponseId}
-            visitedMemoryIds={visitedMemoryIds}
             montageProgressRef={montageProgressRef}
             reducedMotion={reducedMotion}
             tier={tier}
@@ -1573,8 +1595,9 @@ export default function UnifiedJourneyCanvas({
             onCanOpened={onCanOpened}
             onJourneyComplete={onJourneyComplete}
             onFieldEntryComplete={onFieldEntryComplete}
-            onSelectVideoStation={onSelectVideoStation}
-            onSelectPhotoStation={onSelectPhotoStation}
+            onSelectMemoryFlower={onSelectMemoryFlower}
+            onFocusedFlowerControlChange={onFocusedFlowerControlChange}
+            onMemoryWalkComplete={onMemoryWalkComplete}
           />
         </Suspense>
       </Canvas>

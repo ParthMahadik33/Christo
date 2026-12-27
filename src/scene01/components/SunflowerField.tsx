@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { buildSunflowerGeometry } from "@/scene01/sunflowerGeometry";
 import { createSeededRandom } from "@/scene01/terrainMath";
-import { VIDEO_MEMORIES } from "@/data/memories";
 import {
   FIELD_ENTRY_CONFIG,
   getFieldPathX,
@@ -109,34 +108,10 @@ function generateFieldInstances(
     return true;
   };
 
-  // Optional organic lush borders lining the entry path, clearing rim, and each video-memory pocket
+  // Optional organic lush borders lining the entry path and cradling the entry clearing rim
   if (addPathBorders) {
     const borderMinDistSq = 0.86 * 0.86; // Prevents petal-through-disk overlap on close border blooms
-
-    // First: gently frame each floating memory station with 4 real wind-swaying sunflowers nestled
-    // just behind and alongside the frame (preserving natural height & orientation variation)
-    for (let s = 0; s < VIDEO_MEMORIES.length; s++) {
-      const m = VIDEO_MEMORIES[s];
-      const sx = m.position[0];
-      const sz = m.position[2];
-      const yaw = m.rotation[1];
-      const cosY = Math.cos(yaw);
-      const sinY = Math.sin(yaw);
-      // Local offsets (left flank, right flank, soft back-left, soft back-right)
-      const localFramers: readonly [number, number][] = [
-        [-1.32, -0.25],
-        [1.34, -0.18],
-        [-0.95, -1.35],
-        [1.02, -1.28],
-      ];
-      for (const [lx, lz] of localFramers) {
-        const wx = sx + lx * cosY + lz * sinY + (rng() - 0.5) * 0.16;
-        const wz = sz - lx * sinY + lz * cosY + (rng() - 0.5) * 0.16;
-        pushFlower(wx, wz, yaw * 0.55, 0.72 * 0.72);
-      }
-    }
-
-    const borderQuota = Math.min(60, Math.floor(count * 0.25));
+    const borderQuota = Math.min(48, Math.floor(count * 0.22));
     for (let b = 0; b < borderQuota * 8 && items.length < borderQuota; b++) {
       if (b % 3 === 0) {
         // Clearing rim organic clusters (forming natural inviting alcoves for future memory stations)

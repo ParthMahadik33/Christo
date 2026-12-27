@@ -8,8 +8,11 @@ export interface SunflowerGeometrySet {
   seedDisk: THREE.BufferGeometry;
   stemAndCalyx: THREE.BufferGeometry;
   leaves: THREE.BufferGeometry;
+  /** Optional circular domed surface nestled inside the central seed disk for memory flowers */
+  memoryDisk?: THREE.BufferGeometry;
   headCenter: THREE.Vector3;
   stemHeight: number;
+  diskRadius: number;
   dispose: () => void;
 }
 
@@ -434,12 +437,76 @@ function addCordateLeaf(
 }
 
 /**
+ * Builds a domed circular mesh nestled organically inside the sunflower's central
+ * seed disk (`r = 0..0.80 * diskRadius`), sharing the exact `headMatrix` orientation
+ * and `aSwayWeight = (1, 1, 0)` so circular video/photo memories move in complete
+ * lockstep with the swaying flower head and surrounding petals.
+ */
+function buildMemoryDiskGeometry(
+  headMatrix: THREE.Matrix4,
+  diskRadius: number,
+  radialSegs = 36,
+  ringSegs = 6
+): THREE.BufferGeometry {
+  const buf = createRawBuffers();
+  const outerFrac = 0.81; // Leaves a natural textured outer seed-disk collar surrounded by golden petals
+  const zOffset = 0.0085;
+
+  const centerIdx = 0;
+  const pos = new THREE.Vector3(0, 0, diskRadius * 0.24 + zOffset).applyMatrix4(headMatrix);
+  buf.positions.push(pos.x, pos.y, pos.z);
+  buf.uvs.push(0.5, 0.5);
+  buf.colors.push(1, 1, 1);
+  buf.sway.push(1.0, 1.0, 0.0);
+
+  for (let rIdx = 1; rIdx <= ringSegs; rIdx++) {
+    const localFrac = rIdx / ringSegs; // 0..1 within the circular video window
+    const diskFrac = localFrac * outerFrac;
+    const r = diskFrac * diskRadius;
+    const baseDome = Math.cos(diskFrac * Math.PI * 0.48) * diskRadius * 0.24;
+    const pollenRidge =
+      Math.exp(-Math.pow((diskFrac - 0.78) / 0.16, 2)) * diskRadius * 0.045;
+    const z = baseDome + pollenRidge + zOffset;
+
+    for (let s = 0; s < radialSegs; s++) {
+      const ang = (s / radialSegs) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      pos.set(ca * r, sa * r, z).applyMatrix4(headMatrix);
+      buf.positions.push(pos.x, pos.y, pos.z);
+      buf.uvs.push(0.5 + ca * localFrac * 0.5, 0.5 + sa * localFrac * 0.5);
+      buf.colors.push(1, 1, 1);
+      buf.sway.push(1.0, 1.0, 0.0);
+    }
+  }
+
+  for (let s = 0; s < radialSegs; s++) {
+    const next = (s + 1) % radialSegs;
+    buf.indices.push(centerIdx, centerIdx + 1 + s, centerIdx + 1 + next);
+  }
+  for (let rIdx = 1; rIdx < ringSegs; rIdx++) {
+    const row0 = centerIdx + 1 + (rIdx - 1) * radialSegs;
+    const row1 = centerIdx + 1 + rIdx * radialSegs;
+    for (let s = 0; s < radialSegs; s++) {
+      const next = (s + 1) % radialSegs;
+      buf.indices.push(row0 + s, row1 + s, row1 + next, row0 + s, row1 + next, row0 + next);
+    }
+  }
+
+  return finalizeGeometry(buf, true);
+}
+
+/**
  * Builds a complete botanical sunflower geometry set for the requested LOD tier.
  */
-export function buildSunflowerGeometry(lod: SunflowerLod, seed = 101): SunflowerGeometrySet {
+export function buildSunflowerGeometry(
+  lod: SunflowerLod,
+  seed = 101,
+  includeMemoryDisk = false
+): SunflowerGeometrySet {
   const rng = createSeededRandom(seed);
   const stemHeight = 1.42;
-  const curveX = (rng() - 0.5) * 0.1;
+  const curveX = includeMemoryDisk ? 0 : (rng() - 0.5) * 0.1;
   const curveZ = 0.05;
 
   const headCenter = new THREE.Vector3();
@@ -576,19 +643,25 @@ export function buildSunflowerGeometry(lod: SunflowerLod, seed = 101): Sunflower
   const seedDisk = finalizeGeometry(seedBuf, true);
   const stemAndCalyx = finalizeGeometry(stemBuf, true);
   const leaves = finalizeGeometry(leafBuf, true);
+  const memoryDisk = includeMemoryDisk
+    ? buildMemoryDiskGeometry(headMatrix, diskRadius)
+    : undefined;
 
   return {
     petals,
     seedDisk,
     stemAndCalyx,
     leaves,
+    memoryDisk,
     headCenter,
     stemHeight,
+    diskRadius,
     dispose: () => {
       petals.dispose();
       seedDisk.dispose();
       stemAndCalyx.dispose();
       leaves.dispose();
+      memoryDisk?.dispose();
     },
   };
 }

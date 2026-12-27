@@ -9,13 +9,11 @@ import { CanLoader } from "@/canExperience/components/CanLoader";
 import { CanOverlay } from "@/canExperience/components/CanOverlay";
 import { CanFallback } from "@/canExperience/components/CanFallback";
 import { FieldEntryOverlay } from "@/journey/components/FieldEntryOverlay";
-import { MemoryExplorationHud } from "@/journey/components/MemoryExplorationHud";
-import { VideoMemoryPlayer } from "@/journey/components/VideoMemoryPlayer";
-import { PhotoMemoryViewer } from "@/journey/components/PhotoMemoryViewer";
+import { MemoryWalkOverlay } from "@/journey/components/MemoryWalkOverlay";
 import { MemoryMontageOverlay } from "@/journey/components/MemoryMontageOverlay";
 import { LetterSceneOverlay } from "@/journey/components/LetterSceneOverlay";
 import { FinalQuestionOverlay } from "@/journey/components/FinalQuestionOverlay";
-import { getPhotoMemoryById, getVideoMemoryById } from "@/data/memories";
+import type { FocusedFlowerPlaybackControl } from "@/journey/components/MemorySunflowers3D";
 import type { FinalResponseChoiceId } from "@/data/finalQuestion";
 
 const UnifiedJourneyCanvas = dynamic(
@@ -83,6 +81,9 @@ export function CanExperiencePage({
   const [canvasCompiled, setCanvasCompiled] = useState(false);
   const [tabHovered, setTabHovered] = useState(false);
   const [preloadAttempt, setPreloadAttempt] = useState(0);
+  const [walkCompleted, setWalkCompleted] = useState(false);
+  const [focusedFlowerControl, setFocusedFlowerControl] =
+    useState<FocusedFlowerPlaybackControl | null>(null);
 
   const experienceRootRef = useRef<HTMLDivElement>(null);
   const studioBgRef = useRef<HTMLDivElement>(null);
@@ -216,16 +217,21 @@ export function CanExperiencePage({
           canStateStore.beginFieldExploration();
           canStateStore.startMontage();
         }, 1200);
-      } else if (params && params.get("memories") !== null) {
+      } else if (
+        params &&
+        (params.get("memories") !== null ||
+          params.get("walkProgress") !== null ||
+          params.get("focusFlower") !== null)
+      ) {
         window.setTimeout(() => {
           canStateStore.startOpening();
           canStateStore.startJourney();
           canStateStore.enterSunflowerUniverse();
           canStateStore.completeFieldEntry();
           canStateStore.beginFieldExploration();
-          const stationParam = Number(params.get("station"));
-          if (Number.isFinite(stationParam) && stationParam >= 0) {
-            canStateStore.setCurrentStationIndex(stationParam);
+          const focusId = params.get("focusFlower");
+          if (focusId) {
+            canStateStore.focusMemoryFlower(focusId);
           }
         }, 1200);
       } else if (params && params.get("walkAt") !== null) {
@@ -303,29 +309,27 @@ export function CanExperiencePage({
 
   /** Triggered when the visitor activates the settled Explore affordance */
   const handleExploreBegin = useCallback(() => {
+    setWalkCompleted(false);
     canStateStore.beginFieldExploration();
     onExploreBegin?.();
   }, [onExploreBegin]);
 
-  const handleSelectClearing = useCallback((index: number) => {
-    canStateStore.setCurrentStationIndex(index);
-  }, []);
-
-  const handleOpenVideoMemory = useCallback((id: string) => {
+  const handleSelectMemoryFlower = useCallback((id: string) => {
     canAudio.unlock();
-    canStateStore.openVideoMemory(id);
+    canStateStore.focusMemoryFlower(id);
   }, []);
 
-  const handleCloseVideoMemory = useCallback(() => {
-    canStateStore.closeVideoMemory();
+  const handleCloseMemoryFlower = useCallback(() => {
+    canStateStore.closeMemoryFlower();
   }, []);
 
-  const handleOpenPhotoMemory = useCallback((id: string) => {
-    canStateStore.openPhotoMemory(id);
+  const handleToggleWalkPause = useCallback(() => {
+    const cur = canStateStore.getSnapshot().memoryWalkPaused;
+    canStateStore.setMemoryWalkPaused(!cur);
   }, []);
 
-  const handleClosePhotoMemory = useCallback(() => {
-    canStateStore.closePhotoMemory();
+  const handleMemoryWalkComplete = useCallback(() => {
+    setWalkCompleted(true);
   }, []);
 
   const handleStartMontage = useCallback(() => {
@@ -368,9 +372,6 @@ export function CanExperiencePage({
     canStateStore.returnToLetterFromQuestion();
   }, []);
 
-  const activeVideoEntry = getVideoMemoryById(snapshot.activeVideoMemoryId);
-  const activePhotoEntry = getPhotoMemoryById(snapshot.activePhotoMemoryId);
-
   const handleToggleMute = useCallback(() => {
     const nextMuted = canStateStore.toggleMute();
     canAudio.setMuted(nextMuted);
@@ -398,9 +399,8 @@ export function CanExperiencePage({
       data-montage-complete={snapshot.montageCompleted ? "true" : "false"}
       data-letter-complete={snapshot.letterCompleted ? "true" : "false"}
       data-final-response={snapshot.finalResponseId ?? ""}
-      data-station-index={String(snapshot.currentStationIndex)}
-      data-active-video={snapshot.activeVideoMemoryId ?? ""}
-      data-active-photo={snapshot.activePhotoMemoryId ?? ""}
+      data-focused-flower={snapshot.focusedMemoryFlowerId ?? ""}
+      data-walk-paused={snapshot.memoryWalkPaused ? "true" : "false"}
       data-tab-hovered={tabHovered ? "true" : "false"}
       className="relative h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#040917] select-none"
     >
@@ -437,11 +437,9 @@ export function CanExperiencePage({
       {webglAvailable === true && assetsReady && (
         <UnifiedJourneyCanvas
           phase={snapshot.phase}
-          currentStationIndex={snapshot.currentStationIndex}
-          activeVideoMemoryId={snapshot.activeVideoMemoryId}
-          activePhotoMemoryId={snapshot.activePhotoMemoryId}
+          focusedMemoryFlowerId={snapshot.focusedMemoryFlowerId}
+          memoryWalkPaused={snapshot.memoryWalkPaused}
           finalResponseId={snapshot.finalResponseId}
-          visitedMemoryIds={snapshot.visitedMemoryIds}
           montageProgressRef={montageProgressRef}
           reducedMotion={reducedMotion}
           studioBgRef={studioBgRef}
@@ -453,8 +451,9 @@ export function CanExperiencePage({
           onCanOpened={handleCanOpened}
           onJourneyComplete={handleJourneyComplete}
           onFieldEntryComplete={handleFieldEntryComplete}
-          onSelectVideoStation={handleOpenVideoMemory}
-          onSelectPhotoStation={handleOpenPhotoMemory}
+          onSelectMemoryFlower={handleSelectMemoryFlower}
+          onFocusedFlowerControlChange={setFocusedFlowerControl}
+          onMemoryWalkComplete={handleMemoryWalkComplete}
           onWebGLFailure={handleWebGLFailure}
         />
       )}
@@ -493,18 +492,19 @@ export function CanExperiencePage({
         onExplore={handleExploreBegin}
       />
 
-      {/* Progressive Video & Photo Memory Clearing Navigation */}
-      <MemoryExplorationHud
+      {/* Guided Memory Sunflower Walk & Tap-to-Focus Flower Caption (no rectangular modal!) */}
+      <MemoryWalkOverlay
         phase={snapshot.phase}
-        currentStationIndex={snapshot.currentStationIndex}
-        activeVideoMemoryId={snapshot.activeVideoMemoryId}
-        activePhotoMemoryId={snapshot.activePhotoMemoryId}
+        focusedMemoryFlowerId={snapshot.focusedMemoryFlowerId}
+        focusedControl={focusedFlowerControl}
+        walkPaused={snapshot.memoryWalkPaused}
+        walkCompleted={walkCompleted}
         visitedMemoryIds={snapshot.visitedMemoryIds}
         reducedMotion={reducedMotion}
-        onSelectClearing={handleSelectClearing}
-        onOpenCurrentMemory={handleOpenVideoMemory}
-        onOpenPhotoMemory={handleOpenPhotoMemory}
-        onStartMontage={handleStartMontage}
+        onToggleWalkPause={handleToggleWalkPause}
+        onFocusFlower={handleSelectMemoryFlower}
+        onCloseFocusedFlower={handleCloseMemoryFlower}
+        onContinue={handleStartMontage}
       />
 
       {/* Choreographed Memory Montage & Calm Finale Settle */}
@@ -533,21 +533,6 @@ export function CanExperiencePage({
         reducedMotion={reducedMotion}
         onSelectResponse={handleSelectFinalResponse}
         onBackToLetter={handleBackToLetterFromQuestion}
-      />
-
-      {/* Expanded In-World HTML5 Video Memory Frame */}
-      <VideoMemoryPlayer
-        entry={activeVideoEntry}
-        reducedMotion={reducedMotion}
-        onClose={handleCloseVideoMemory}
-      />
-
-      {/* Crisp Swipeable Cream Polaroid Photo Viewer */}
-      <PhotoMemoryViewer
-        entry={activePhotoEntry}
-        reducedMotion={reducedMotion}
-        onSelectPhoto={handleOpenPhotoMemory}
-        onClose={handleClosePhotoMemory}
       />
 
       {/* Screen 00 Full-Screen Midnight Loader */}

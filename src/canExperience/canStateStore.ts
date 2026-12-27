@@ -1,4 +1,5 @@
 import { PHOTO_MEMORIES, VIDEO_MEMORIES } from "@/data/memories";
+import { getMemoryFlowerById } from "@/data/memoryFlowers";
 import type { FinalResponseChoiceId } from "@/data/finalQuestion";
 
 export type CanExperiencePhase =
@@ -42,7 +43,11 @@ interface CanPlaybackSnapshot {
   activeVideoMemoryId: string | null;
   /** Single active open Polaroid photo memory ID */
   activePhotoMemoryId: string | null;
-  /** IDs of memory stations (video or photo) already opened during this session */
+  /** Currently tapped/focused Memory Sunflower ID during the sunflower field walk */
+  focusedMemoryFlowerId: string | null;
+  /** Whether the visitor has manually paused the guided sunflower field walk */
+  memoryWalkPaused: boolean;
+  /** IDs of memory stations (video, photo, or memory flowers) already opened during this session */
   visitedMemoryIds: readonly string[];
   muted: boolean;
   progress: number;
@@ -68,6 +73,8 @@ class CanStateStore {
     currentStationIndex: 0,
     activeVideoMemoryId: null,
     activePhotoMemoryId: null,
+    focusedMemoryFlowerId: null,
+    memoryWalkPaused: false,
     visitedMemoryIds: [],
     muted: false,
     progress: 0,
@@ -156,6 +163,45 @@ class CanStateStore {
       currentStationIndex: 0,
       activeVideoMemoryId: null,
       activePhotoMemoryId: null,
+      focusedMemoryFlowerId: null,
+      memoryWalkPaused: false,
+    };
+    this.emit();
+  }
+
+  /** Pauses the guided walk and smoothly focuses on the tapped Memory Sunflower */
+  public focusMemoryFlower(id: string): void {
+    if (!getMemoryFlowerById(id)) return;
+    const alreadyVisited = this.snapshot.visitedMemoryIds.includes(id);
+    this.snapshot = {
+      ...this.snapshot,
+      phase: "sunflower",
+      fieldEntryCompleted: true,
+      focusedMemoryFlowerId: id,
+      activeVideoMemoryId: null,
+      activePhotoMemoryId: null,
+      visitedMemoryIds: alreadyVisited
+        ? this.snapshot.visitedMemoryIds
+        : [...this.snapshot.visitedMemoryIds, id],
+    };
+    this.emit();
+  }
+
+  /** Returns smoothly from a focused Memory Sunflower back onto the guided walking path */
+  public closeMemoryFlower(): void {
+    if (this.snapshot.focusedMemoryFlowerId === null) return;
+    this.snapshot = {
+      ...this.snapshot,
+      focusedMemoryFlowerId: null,
+    };
+    this.emit();
+  }
+
+  public setMemoryWalkPaused(paused: boolean): void {
+    if (this.snapshot.memoryWalkPaused === paused) return;
+    this.snapshot = {
+      ...this.snapshot,
+      memoryWalkPaused: paused,
     };
     this.emit();
   }
@@ -249,6 +295,7 @@ class CanStateStore {
       phase: "montage",
       activeVideoMemoryId: null,
       activePhotoMemoryId: null,
+      focusedMemoryFlowerId: null,
     };
     this.emit();
   }
@@ -362,6 +409,8 @@ class CanStateStore {
       currentStationIndex: 0,
       activeVideoMemoryId: null,
       activePhotoMemoryId: null,
+      focusedMemoryFlowerId: null,
+      memoryWalkPaused: false,
       visitedMemoryIds: [],
       error: null,
     };
