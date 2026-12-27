@@ -105,94 +105,118 @@ export function FinalQuestionOverlay({
         </div>
       )}
 
-      {/* Calm, warm cream stationery card preserving visibility of the sunlit sunflower behind it */}
+      {/* Calm, warm cream stationery layout preserving visibility of the sunlit sunflowers behind */}
       <div
         ref={panelRef}
-        className="w-full max-w-[440px] border border-[#e3d2b6]/85 px-5 py-6 text-center opacity-0 shadow-[0_26px_72px_rgba(18,12,6,0.48)] sm:max-w-[480px] sm:px-9 sm:py-9"
-        style={{
-          borderRadius: "4px",
-          background:
-            "linear-gradient(162deg, rgba(251, 245, 233, 0.94) 0%, rgba(244, 234, 216, 0.94) 100%)",
-        }}
+        className="flex max-h-[calc(100dvh-88px)] w-full max-w-[440px] flex-col items-center justify-end gap-3.5 overflow-y-auto opacity-0 sm:max-w-[480px] sm:justify-center sm:gap-4"
       >
-        {isQuestion && (
-          <section aria-labelledby="final-question-heading">
-            <h1
-              id="final-question-heading"
-              className="font-display text-[25px] italic font-normal leading-[1.2] text-[#2e1e13] sm:text-[34px]"
-            >
-              {FINAL_QUESTION_CONTENT.question}
-            </h1>
-
-            <p className="mx-auto mt-3 max-w-[38ch] font-sans text-[14px] leading-[1.65] text-[#4e3a2b] sm:mt-3.5 sm:text-[15.5px]">
-              {FINAL_QUESTION_CONTENT.supportingLine}
-            </p>
-
-            {/* Three equally styled, equally weighted semantic choices */}
-            <div
-              role="group"
-              aria-label="Response choices"
-              className="mt-5 flex flex-col gap-2.5 sm:mt-7 sm:gap-3"
-            >
-              {FINAL_QUESTION_CONTENT.choices.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  data-choice-id={choice.id}
-                  onClick={() => onSelectResponse(choice.id)}
-                  className="can-focus-ring min-h-[48px] w-full cursor-pointer rounded-[3px] border border-[#7c5f47]/45 bg-[#fbf7ef] px-5 py-2.5 text-center font-sans text-[14.5px] font-medium text-[#2c1d13] shadow-[0_1px_3px_rgba(44,29,19,0.06)] transition-colors duration-200 hover:border-[#3d2718] hover:bg-[#f2e6d0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3d2718] active:bg-[#ead9bc] sm:min-h-[52px] sm:py-3 sm:text-[15px]"
-                >
-                  {choice.label}
-                </button>
-              ))}
+        {/* Playful tactile cream Polaroid keepsake above the question choices */}
+        {isQuestion && FINAL_QUESTION_CONTENT.photo && (
+          <figure
+            className="shrink-0 border border-[#e3d2b6]/90 bg-[#fbf5e9] p-2 pb-4 shadow-[0_18px_46px_rgba(18,12,6,0.44)] sm:p-2.5 sm:pb-5"
+            style={{
+              borderRadius: "2px",
+              transform: "rotate(-1.6deg)",
+            }}
+          >
+            <div className="h-[188px] w-[158px] overflow-hidden bg-[#2b1d13] sm:h-[214px] sm:w-[180px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={FINAL_QUESTION_CONTENT.photo.src}
+                alt={FINAL_QUESTION_CONTENT.photo.alt}
+                className="h-full w-full object-cover object-[50%_40%]"
+              />
             </div>
-          </section>
+          </figure>
         )}
 
-        {isResponse && responseContent && (
-          <section
-            aria-live="polite"
-            aria-label="Response message"
-            className="py-2"
-          >
-            {/* Restrained warm botanical flourish solely for the joyful affirmative answer */}
-            {responseContent.id === "yes" && (
-              <div
-                aria-hidden="true"
-                className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full border border-[#c99750]/45 bg-[#f7e7c4]/70 text-[#8a551f]"
+        <div
+          className="w-full border border-[#e3d2b6]/85 px-5 py-5 text-center shadow-[0_26px_72px_rgba(18,12,6,0.48)] sm:px-9 sm:py-8"
+          style={{
+            borderRadius: "4px",
+            background:
+              "linear-gradient(162deg, rgba(251, 245, 233, 0.94) 0%, rgba(244, 234, 216, 0.94) 100%)",
+          }}
+        >
+          {isQuestion && (
+            <section aria-labelledby="final-question-heading">
+              <h1
+                id="final-question-heading"
+                className="font-display text-[24px] italic font-normal leading-[1.2] text-[#2e1e13] sm:text-[32px]"
               >
-                <svg
-                  viewBox="0 0 28 28"
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.35"
-                >
-                  <circle cx="14" cy="14" r="4.2" />
-                  <path d="M14 4.2v3M14 20.8v3M4.2 14h3M20.8 14h3M7.1 7.1l2.1 2.1M18.8 18.8l2.1 2.1M20.9 7.1l-2.1 2.1M9.2 18.8l-2.1 2.1" />
-                </svg>
-              </div>
-            )}
+                {FINAL_QUESTION_CONTENT.question}
+              </h1>
 
-            <p className="font-display text-[23px] italic leading-[1.45] text-[#2e1e13] sm:text-[26px]">
-              {responseContent.message}
-            </p>
+              <p className="mx-auto mt-2.5 max-w-[38ch] font-sans text-[13.5px] leading-[1.6] text-[#4e3a2b] sm:mt-3 sm:text-[15px]">
+                {FINAL_QUESTION_CONTENT.supportingLine}
+              </p>
 
-            {/* Optional configurable contact link ONLY for "talk" if owner later sets a real href */}
-            {responseContent.id === "talk" &&
-              responseContent.optionalLink &&
-              responseContent.optionalLink.href && (
-                <div className="mt-6">
-                  <a
-                    href={responseContent.optionalLink.href}
-                    className="can-focus-ring inline-flex min-h-[48px] items-center justify-center rounded-[3px] border border-[#3d2718] bg-[#3d2718] px-6 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.22em] text-[#faf4e8] transition-colors hover:bg-[#2a1a10]"
+              {/* Three equally styled, equally weighted semantic choices */}
+              <div
+                role="group"
+                aria-label="Response choices"
+                className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:gap-3"
+              >
+                {FINAL_QUESTION_CONTENT.choices.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    data-choice-id={choice.id}
+                    onClick={() => onSelectResponse(choice.id)}
+                    className="can-focus-ring min-h-[46px] w-full cursor-pointer rounded-[3px] border border-[#7c5f47]/45 bg-[#fbf7ef] px-5 py-2.5 text-center font-sans text-[14.5px] font-medium text-[#2c1d13] shadow-[0_1px_3px_rgba(44,29,19,0.06)] transition-colors duration-200 hover:border-[#3d2718] hover:bg-[#f2e6d0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3d2718] active:bg-[#ead9bc] sm:min-h-[50px] sm:py-3 sm:text-[15px]"
                   >
-                    {responseContent.optionalLink.label}
-                  </a>
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {isResponse && responseContent && (
+            <section
+              aria-live="polite"
+              aria-label="Response message"
+              className="py-2"
+            >
+              {/* Restrained warm botanical flourish solely for the joyful affirmative answer */}
+              {responseContent.id === "yes" && (
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full border border-[#c99750]/45 bg-[#f7e7c4]/70 text-[#8a551f]"
+                >
+                  <svg
+                    viewBox="0 0 28 28"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.35"
+                  >
+                    <circle cx="14" cy="14" r="4.2" />
+                    <path d="M14 4.2v3M14 20.8v3M4.2 14h3M20.8 14h3M7.1 7.1l2.1 2.1M18.8 18.8l2.1 2.1M20.9 7.1l-2.1 2.1M9.2 18.8l-2.1 2.1" />
+                  </svg>
                 </div>
               )}
-          </section>
-        )}
+
+              <p className="font-display text-[23px] italic leading-[1.45] text-[#2e1e13] sm:text-[26px]">
+                {responseContent.message}
+              </p>
+
+              {/* Optional configurable contact link ONLY for "talk" if owner later sets a real href */}
+              {responseContent.id === "talk" &&
+                responseContent.optionalLink &&
+                responseContent.optionalLink.href && (
+                  <div className="mt-6">
+                    <a
+                      href={responseContent.optionalLink.href}
+                      className="can-focus-ring inline-flex min-h-[48px] items-center justify-center rounded-[3px] border border-[#3d2718] bg-[#3d2718] px-6 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.22em] text-[#faf4e8] transition-colors hover:bg-[#2a1a10]"
+                    >
+                      {responseContent.optionalLink.label}
+                    </a>
+                  </div>
+                )}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

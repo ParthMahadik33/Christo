@@ -334,7 +334,7 @@ class SharedSceneClock {
 
     if (this.goldenHourLocked) {
       const duration = SCENE_01_CONFIG.cycleDurationSeconds;
-      const targetSec = duration * 0.6; // Exact approved Golden Hour keyframe
+      const targetSec = duration * 0.54; // Rich evening Golden Hour midpoint
       const curMod = ((this.elapsedSeconds % duration) + duration) % duration;
       let diff = targetSec - curMod;
       if (diff > duration * 0.5) diff -= duration;

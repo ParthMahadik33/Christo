@@ -22,6 +22,11 @@ export interface FinalResponseContent {
 export interface FinalQuestionConfig {
   question: string;
   supportingLine: string;
+  /** Optional keepsake photo displayed above the final question choices */
+  photo?: {
+    src: string;
+    alt: string;
+  } | null;
   choices: readonly FinalQuestionChoice[];
   responses: Record<FinalResponseChoiceId, FinalResponseContent>;
 }
@@ -35,6 +40,10 @@ export const FINAL_QUESTION_CONTENT: FinalQuestionConfig = {
   question: "Would you let me take you on a date?",
   supportingLine:
     "No pressure. Just an honest question, and you can answer however feels right.",
+  photo: {
+    src: "/media/photos/final-question-photo.webp",
+    alt: "A playful keepsake photo holding up a YES sign.",
+  },
   choices: [
     { id: "yes", label: "I'd love to ❤️" },
     { id: "talk", label: "I'd like to talk first" },
