@@ -27,11 +27,11 @@ export interface PersonalLetterContent {
 export const PERSONAL_LETTER: PersonalLetterContent = {
   envelopePrompt: "Open when you're ready",
   openButtonLabel: "Open the sealed letter",
-  greeting: "Hey you,",
+  greeting: "Hiii Laishu,",
   paragraphs: [
-    "I know I've told you how I feel before. I don't want to keep repeating myself or make you feel like you owe me an answer.",
-    "I just didn't want this little journey to end without telling you that knowing you has meant a lot to me. The little moments, the laughs and even the ordinary days became memories I wanted to keep.",
-    "I care about you, and I would love the chance to spend a little time together. But I want you to feel completely free to choose what feels right for you.",
+    "I know i have told you how I feel before and a lot of times and i dont want to keep repeating or make you feel like you owe me an answer",
+    "I just didnt want this little journey to end without me telling you the Last time how you mean to me, all the little and big moments which we have shared together, all the boops, laughs, crying and even the ordinary days have become memories with you.",
+    "I care about you and i really love the way you are and now I m going to ask you something for the Last time because i felt i should end this year with a complete full and final closure, I want you to feel completely free to choose whatever feels right for you and best for you.",
   ],
   signature: "With all my heart.",
   finalQuestionLinkLabel: "One last question →",
