@@ -1,3 +1,8 @@
+import {
+  MEMORY_CAPTION_BY_ID,
+  RELIVING_MOMENTS_CAPTIONS,
+} from "@/data/memoryCaptions";
+
 export type MemoryMediaStatus = "placeholder" | "ready";
 export type MemoryMediaType = "photo" | "video";
 
@@ -783,67 +788,39 @@ export function resolvePhotoPlaceholder(entry: PhotoMemoryEntry): string {
 }
 
 /**
- * Selects and choreographs the Memory Montage sequence directly from the central manifest.
- * - Respects each entry's `montage !== false` flag right from the manifest.
- * - Uses ONLY entries marked `status === "ready"` (with non-null `src`) once real media exists.
- * - When no real media is marked ready yet, builds a balanced placeholder sequence from
- *   entries opted into `montage !== false` without fabricating personal memories.
- * - Automatically adapts timing to the number of supplied memories without repetitive padding.
+ * Selects and choreographs the "Reliving these moments" sequence directly from
+ * `RELIVING_MOMENTS_CAPTIONS` (preserving the exact 1..20 photo/video order and
+ * owner-supplied personal captions without shifting or inventing text).
  */
 export function getMontageSequence(): {
   items: MontageItem[];
   totalDurationSec: number;
   usesPlaceholders: boolean;
 } {
-  const montageEligibleVideos = VIDEO_MEMORIES.filter(
-    (v) => v.montage !== false
-  ).sort((a, b) => a.sortOrder - b.sortOrder);
-  const montageEligiblePhotos = PHOTO_MEMORIES.filter(
-    (p) => p.montage !== false
-  ).sort((a, b) => a.sortOrder - b.sortOrder);
-
-  const readyVideos = montageEligibleVideos.filter(
-    (v) => v.status === "ready" && Boolean(v.src)
-  );
-  const readyPhotos = montageEligiblePhotos.filter(
-    (p) => p.status === "ready" && Boolean(p.src)
-  );
-
-  const hasRealMedia = readyVideos.length > 0 || readyPhotos.length > 0;
-  const usesPlaceholders = !hasRealMedia;
-
-  const sourceVideos: readonly VideoMemoryEntry[] = hasRealMedia
-    ? readyVideos
-    : montageEligibleVideos;
-  const sourcePhotos: readonly PhotoMemoryEntry[] = hasRealMedia
-    ? readyPhotos
-    : montageEligiblePhotos;
-
-  // Interleave photos and videos harmoniously (e.g. Photo -> Video -> Photo -> Photo -> Video -> ...)
-  const ordered: MemoryEntry[] = [];
-  let pIdx = 0;
-  let vIdx = 0;
-  while (pIdx < sourcePhotos.length || vIdx < sourceVideos.length) {
-    if (pIdx < sourcePhotos.length) {
-      ordered.push(sourcePhotos[pIdx++]);
-    }
-    if (vIdx < sourceVideos.length) {
-      ordered.push(sourceVideos[vIdx++]);
-    }
-    if (pIdx < sourcePhotos.length && sourcePhotos.length > sourceVideos.length) {
-      ordered.push(sourcePhotos[pIdx++]);
-    }
+  const byId = new Map<string, MemoryEntry>();
+  for (const entry of ALL_MEMORIES) {
+    byId.set(entry.id, entry);
   }
+
+  const ordered: MemoryEntry[] = [];
+  for (const mapping of RELIVING_MOMENTS_CAPTIONS) {
+    const base = byId.get(mapping.memoryId);
+    if (!base) continue;
+    ordered.push({
+      ...base,
+      caption: MEMORY_CAPTION_BY_ID[base.id] ?? mapping.caption,
+    });
+  }
+
+  const hasRealMedia = ordered.some(
+    (entry) => entry.status === "ready" && Boolean(entry.src)
+  );
+  const usesPlaceholders = !hasRealMedia;
 
   const count = Math.max(1, ordered.length);
   const overhead = MONTAGE_CONFIG.introDurationSec + MONTAGE_CONFIG.outroDurationSec;
-  // Adapt per-item pacing cleanly: keep natural 3.4s..5.2s per item without padding short sets
-  const idealTotal = overhead + count * MONTAGE_CONFIG.defaultItemDurationSec;
-  const clampedTotal = Math.min(MONTAGE_CONFIG.targetMaxDurationSec, idealTotal);
-  const perItemSec = Math.max(
-    3.0,
-    Math.min(5.2, (clampedTotal - overhead) / count)
-  );
+  // Comfortable 3.4s per memory so longer personal captions are always effortless to read
+  const perItemSec = 3.4;
   const totalDurationSec = Number((overhead + perItemSec * count).toFixed(2));
 
   const lanes: readonly (-1 | 0 | 1)[] = [0, -1, 1, 0, 1, -1, 0];

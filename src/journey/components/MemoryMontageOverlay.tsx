@@ -607,83 +607,91 @@ function MontageMemoryCard({
         ? entry.responsiveSrcSet
         : undefined;
     return (
-      <div
-        className="relative w-[min(78vw,310px)] border border-[#dfd2bc] p-3.5 pb-5 shadow-[0_24px_60px_rgba(16,11,6,0.48)] sm:w-[330px]"
-        style={{
-          borderRadius: "2px",
-          background:
-            "linear-gradient(155deg, #fbf5e8 0%, #f5ecd9 55%, #ede0c8 100%)",
-        }}
-      >
+      <figure className="flex w-[min(82vw,328px)] flex-col items-center sm:w-[356px]">
         <div
-          aria-hidden="true"
-          className="absolute -top-2 left-1/2 h-4 w-3 -translate-x-1/2 rounded-[1px] border border-[#8e633b]/50 bg-[#b98755]"
-        />
-        <div className="relative aspect-square w-full overflow-hidden border border-[#b9a589]/45 bg-[#dfd0b8]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={imgSrc}
-            srcSet={imgSrcSet}
-            sizes="(max-width: 640px) 78vw, 330px"
-            alt={entry.title}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
+          className="relative w-full border border-[#dfd2bc] p-3 pb-4 shadow-[0_24px_60px_rgba(16,11,6,0.48)] sm:p-3.5 sm:pb-5"
+          style={{
+            borderRadius: "2px",
+            background:
+              "linear-gradient(155deg, #fbf5e8 0%, #f5ecd9 55%, #ede0c8 100%)",
+          }}
+        >
+          <div
+            aria-hidden="true"
+            className="absolute -top-2 left-1/2 h-4 w-3 -translate-x-1/2 rounded-[1px] border border-[#8e633b]/50 bg-[#b98755]"
           />
+          <div className="relative aspect-square w-full overflow-hidden border border-[#b9a589]/45 bg-[#dfd0b8]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imgSrc}
+              srcSet={imgSrcSet}
+              sizes="(max-width: 640px) 82vw, 356px"
+              alt={entry.caption}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+            {isPlaceholder && devPreview && (
+              <div className="absolute inset-x-2.5 bottom-2.5 border border-[#fff2d6]/38 bg-[#231810]/65 px-2 py-1 text-center">
+                <span className="font-sans text-[9px] uppercase tracking-[0.16em] text-[#fff4df]">
+                  Photo Placeholder · Dev Preview
+                </span>
+              </div>
+            )}
+          </div>
+          <figcaption className="mt-3 px-1.5 text-center font-handwriting text-[19px] font-medium leading-[1.34] text-[#352216] break-words sm:mt-3.5 sm:text-[21px]">
+            {entry.caption}
+          </figcaption>
+        </div>
+      </figure>
+    );
+  }
+
+  // Video entry: keep video completely unobstructed; personal handwritten subtitle sits cleanly below the frame
+  const posterSrc = resolveVideoPoster(entry);
+  return (
+    <figure className="flex w-[min(88vw,384px)] flex-col items-center sm:w-[448px]">
+      <div
+        className="relative w-full overflow-hidden border border-[#e6c792]/60 bg-[#1e150f]/88 p-2 shadow-[0_24px_64px_rgba(14,10,6,0.52)]"
+        style={{ borderRadius: "3px" }}
+      >
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1a120c]">
+          {!isPlaceholder && entry.src ? (
+            <MutedExcerptVideo
+              src={entry.src}
+              srcWebm={entry.srcWebm}
+              poster={posterSrc}
+              active={isPrimary}
+              paused={isPaused}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={posterSrc}
+              alt={entry.caption}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+          )}
           {isPlaceholder && devPreview && (
-            <div className="absolute inset-x-2.5 bottom-2.5 border border-[#fff2d6]/38 bg-[#231810]/65 px-2 py-1 text-center">
-              <span className="font-sans text-[9px] uppercase tracking-[0.16em] text-[#fff4df]">
-                Photo Placeholder · Dev Preview
+            <div className="absolute top-2.5 right-2.5 border border-[#f2d8a8]/35 bg-[#20160f]/68 px-2 py-0.5">
+              <span className="font-sans text-[9px] uppercase tracking-[0.16em] text-[#f5e3c2]">
+                Video Placeholder · Dev Preview
               </span>
             </div>
           )}
         </div>
-        <p className="mt-3.5 px-1 text-center font-display text-[17px] italic leading-snug text-[#37261a]">
-          {entry.caption}
-        </p>
       </div>
-    );
-  }
-
-  // Video entry rendered in a refined brushed champagne-brass cinematic frame
-  const posterSrc = resolveVideoPoster(entry);
-  return (
-    <div
-      className="relative w-[min(86vw,380px)] overflow-hidden border border-[#e6c792]/60 bg-[#1e150f]/88 p-2 shadow-[0_24px_64px_rgba(14,10,6,0.52)] sm:w-[440px]"
-      style={{ borderRadius: "3px" }}
-    >
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1a120c]">
-        {!isPlaceholder && entry.src ? (
-          <MutedExcerptVideo
-            src={entry.src}
-            srcWebm={entry.srcWebm}
-            poster={posterSrc}
-            active={isPrimary}
-            paused={isPaused}
-          />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={posterSrc}
-            alt={entry.title}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-        )}
-        {isPlaceholder && devPreview && (
-          <div className="absolute top-2.5 right-2.5 border border-[#f2d8a8]/35 bg-[#20160f]/68 px-2 py-0.5">
-            <span className="font-sans text-[9px] uppercase tracking-[0.16em] text-[#f5e3c2]">
-              Video Placeholder · Dev Preview
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="px-2 pt-2.5 pb-1 text-center">
-        <p className="font-display text-[15px] italic leading-snug text-[#fff6e6]/92">
-          {entry.caption}
-        </p>
-      </div>
-    </div>
+      <figcaption
+        className="mt-3 max-w-[34ch] px-3 text-center font-handwriting text-[20px] font-medium leading-[1.35] text-[#fff8ec] break-words sm:mt-3.5 sm:max-w-[40ch] sm:text-[22.5px]"
+        style={{
+          textShadow:
+            "0 2px 16px rgba(16, 11, 6, 0.92), 0 1px 4px rgba(16, 11, 6, 0.85)",
+        }}
+      >
+        {entry.caption}
+      </figcaption>
+    </figure>
   );
 }

@@ -1,53 +1,67 @@
 export type FinalResponseChoiceId = "yes" | "talk" | "no";
 
 export interface FinalQuestionChoice {
-  id: FinalResponseChoiceId;
+  id: "yes" | "no";
+  emoji: string;
   label: string;
+  /** Exact full visible text combining emoji + choice text */
+  fullText: string;
+  imageSrc: string;
+  imageAlt: string;
+  objectPosition: string;
+  accent: "warm" | "neutral";
 }
 
 export interface FinalResponseContent {
   id: FinalResponseChoiceId;
   message: string;
-  /**
-   * Optional configurable contact link shown ONLY on the "talk" response when
-   * explicitly configured by the site owner (never invented automatically).
-   */
   optionalLink?: {
     label: string;
-    /** Leave null until you configure your own real contact link (e.g. "mailto:..." or "https://...") */
     href: string | null;
   };
 }
 
 export interface FinalQuestionConfig {
-  question: string;
-  supportingLine: string;
-  /** Optional keepsake photo displayed above the final question choices */
-  photo?: {
-    src: string;
-    alt: string;
-  } | null;
-  choices: readonly FinalQuestionChoice[];
+  /** Exact two paragraphs — no heading, subtitle, or extra question */
+  paragraphs: readonly [string, string];
+  /** Two balanced side-by-side image-led choices (LEFT = YES / Pic 17, RIGHT = NO / Pic 18) */
+  choices: readonly [FinalQuestionChoice, FinalQuestionChoice];
   responses: Record<FinalResponseChoiceId, FinalResponseContent>;
 }
 
 /**
- * Editable copy for Scene 06 — The Final Question & Respectful Responses.
- * Privacy note: responses stay strictly local to the browser session and are
- * never transmitted, tracked, or stored on a server.
+ * Editable configuration for Scene 06 — Final Response Screen.
+ * Uses exact original photographs from `public/media/photos/`:
+ * - LEFT (YES): `public/media/photos/pic 17.jpeg`
+ * - RIGHT (NO): `public/media/photos/pic 18.jpeg`
+ * Privacy: choices stay strictly local to the browser session and are never transmitted or stored.
  */
 export const FINAL_QUESTION_CONTENT: FinalQuestionConfig = {
-  question: "Would you let me take you on a date?",
-  supportingLine:
-    "No pressure. Just an honest question, and you can answer however feels right.",
-  photo: {
-    src: "/media/photos/final-question-photo.webp",
-    alt: "A playful keepsake photo holding up a YES sign.",
-  },
+  paragraphs: [
+    "Some stories are beautiful as memories. Some deserve a chance to become something more.",
+    "I don't want to assume what you feel. I just want to know if your heart sees a possibility in us, too.",
+  ],
   choices: [
-    { id: "yes", label: "I'd love to ❤️" },
-    { id: "talk", label: "I'd like to talk first" },
-    { id: "no", label: "I don't feel the same" },
+    {
+      id: "yes",
+      emoji: "❤️",
+      label: "Yes, I'd like to give us a chance.",
+      fullText: "❤️ Yes, I'd like to give us a chance.",
+      imageSrc: "/media/photos/pic%2017.jpeg",
+      imageAlt: "Photograph holding up a playful YES paper sign with a smile",
+      objectPosition: "46% 42%",
+      accent: "warm",
+    },
+    {
+      id: "no",
+      emoji: "🤍",
+      label: "No, I see us as friends.",
+      fullText: "🤍 No, I see us as friends.",
+      imageSrc: "/media/photos/pic%2018.jpeg",
+      imageAlt: "Playful close-up photograph captioned no",
+      objectPosition: "50% 54%",
+      accent: "neutral",
+    },
   ],
   responses: {
     yes: {

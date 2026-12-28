@@ -17,12 +17,13 @@ interface FinalQuestionOverlayProps {
 }
 
 /**
- * Scene 06 — The Final Question & Respectful Responses.
- * - Calm, uncluttered composition over the warm golden-hour sunflower cluster.
- * - All three choices are rendered with identical visual weight, contrast, spacing,
- *   and accessibility (zero coercion, zero hidden or diminished options).
- * - Each response is handled sincerely and privately (strictly local page state;
- *   never stored, tracked, or sent to a server).
+ * Scene 06 — Final YES / NO Response Screen.
+ * - Romantic editorial keepsake layout in warm ivory, soft cream, pale peach,
+ *   muted sunflower gold, and warm dark brown over the golden-hour sunflower world.
+ * - Upper section: exact two-paragraph message only (no extra heading/question).
+ * - Lower section: two equally weighted, full-card clickable photograph choices
+ *   side by side (LEFT = Pic 17 YES, RIGHT = Pic 18 NO).
+ * - Preserves existing local-only YES and NO response states cleanly.
  */
 export function FinalQuestionOverlay({
   phase,
@@ -35,10 +36,10 @@ export function FinalQuestionOverlay({
   const isResponse = phase === "response" && finalResponseId !== null;
   const visible = isQuestion || isResponse;
 
-  const panelRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = panelRef.current;
+    const el = containerRef.current;
     if (!visible || !el) return;
     if (reducedMotion) {
       gsap.set(el, { opacity: 1, y: 0 });
@@ -46,8 +47,8 @@ export function FinalQuestionOverlay({
     }
     const tween = gsap.fromTo(
       el,
-      { opacity: 0, y: 12 },
-      { opacity: 1, y: 0, duration: 0.85, ease: "power2.out" }
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.78, ease: "power2.out" }
     );
     return () => {
       tween.kill();
@@ -63,15 +64,13 @@ export function FinalQuestionOverlay({
   return (
     <div
       data-screen={isResponse ? `final-response-${finalResponseId}` : "final-question"}
-      className="fixed inset-0 z-25 flex flex-col items-center justify-end px-4 sm:justify-center sm:px-6"
+      className="fixed inset-0 z-25 overflow-y-auto overscroll-contain"
       style={{
-        paddingTop: "max(calc(env(safe-area-inset-top, 0px) + 56px), 62px)",
-        paddingBottom: "max(calc(env(safe-area-inset-bottom, 0px) + 28px), 34px)",
         background:
-          "linear-gradient(180deg, rgba(28, 18, 10, 0.06) 0%, rgba(24, 15, 9, 0.16) 46%, rgba(20, 13, 8, 0.42) 100%)",
+          "linear-gradient(180deg, rgba(252, 245, 234, 0.72) 0%, rgba(248, 234, 216, 0.76) 46%, rgba(240, 220, 196, 0.84) 100%)",
       }}
     >
-      {/* Discreet back-to-letter button ONLY before answering (never shown to pressure changing an answer) */}
+      {/* Discreet back-to-letter button ONLY before answering */}
       {isQuestion && (
         <div
           className="pointer-events-none fixed inset-x-0 z-30 flex items-center justify-between px-4 sm:px-6"
@@ -83,7 +82,7 @@ export function FinalQuestionOverlay({
             type="button"
             onClick={onBackToLetter}
             aria-label="Return to the personal letter"
-            className="can-focus-ring pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#fff4e0]/35 bg-[#20160e]/44 px-4 text-[#fff6e6] transition-colors hover:border-[#fff4e0]/70 hover:bg-[#20160e]/64"
+            className="can-focus-ring pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#6e4f37]/30 bg-[#fbf5e9]/82 px-4 text-[#3b2718] transition-colors hover:border-[#6e4f37]/65 hover:bg-[#fbf5e9]"
           >
             <svg
               viewBox="0 0 16 12"
@@ -105,69 +104,88 @@ export function FinalQuestionOverlay({
         </div>
       )}
 
-      {/* Calm, warm cream stationery layout preserving visibility of the sunlit sunflowers behind */}
+      {/* Centered safe-area layout allowing natural vertical scrolling on small viewports */}
       <div
-        ref={panelRef}
-        className="flex max-h-[calc(100dvh-88px)] w-full max-w-[440px] flex-col items-center justify-end gap-3.5 overflow-y-auto opacity-0 sm:max-w-[480px] sm:justify-center sm:gap-4"
+        className="flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 sm:px-8"
+        style={{
+          paddingTop: "max(calc(env(safe-area-inset-top, 0px) + 56px), 44px)",
+          paddingBottom: "max(calc(env(safe-area-inset-bottom, 0px) + 24px), 28px)",
+        }}
       >
-        {/* Playful tactile cream Polaroid keepsake above the question choices */}
-        {isQuestion && FINAL_QUESTION_CONTENT.photo && (
-          <figure
-            className="shrink-0 border border-[#e3d2b6]/90 bg-[#fbf5e9] p-2 pb-4 shadow-[0_18px_46px_rgba(18,12,6,0.44)] sm:p-2.5 sm:pb-5"
-            style={{
-              borderRadius: "2px",
-              transform: "rotate(-1.6deg)",
-            }}
-          >
-            <div className="h-[188px] w-[158px] overflow-hidden bg-[#2b1d13] sm:h-[214px] sm:w-[180px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={FINAL_QUESTION_CONTENT.photo.src}
-                alt={FINAL_QUESTION_CONTENT.photo.alt}
-                className="h-full w-full object-cover object-[50%_40%]"
-              />
-            </div>
-          </figure>
-        )}
-
         <div
-          className="w-full border border-[#e3d2b6]/85 px-5 py-5 text-center shadow-[0_26px_72px_rgba(18,12,6,0.48)] sm:px-9 sm:py-8"
-          style={{
-            borderRadius: "4px",
-            background:
-              "linear-gradient(162deg, rgba(251, 245, 233, 0.94) 0%, rgba(244, 234, 216, 0.94) 100%)",
-          }}
+          ref={containerRef}
+          className="w-full max-w-[440px] opacity-0 sm:max-w-[580px] lg:max-w-[620px]"
         >
           {isQuestion && (
-            <section aria-labelledby="final-question-heading">
-              <h1
-                id="final-question-heading"
-                className="font-display text-[24px] italic font-normal leading-[1.2] text-[#2e1e13] sm:text-[32px]"
+            <section aria-label="Personal message and response choices">
+              {/* UPPER SECTION — Exact two paragraphs only, centered in warm editorial serif */}
+              <div
+                className="mx-auto max-w-[36ch] border border-[#e1ceb3]/75 px-5 py-5 text-center shadow-[0_14px_38px_rgba(62,38,18,0.10)] sm:max-w-[54ch] sm:px-9 sm:py-6"
+                style={{
+                  borderRadius: "3px",
+                  background:
+                    "linear-gradient(164deg, rgba(253, 249, 241, 0.94) 0%, rgba(248, 238, 223, 0.92) 60%, rgba(245, 231, 212, 0.93) 100%)",
+                }}
               >
-                {FINAL_QUESTION_CONTENT.question}
-              </h1>
+                <p className="font-display text-[20px] font-normal leading-[1.46] tracking-[0.005em] text-[#322014] sm:text-[23px] sm:leading-[1.42] lg:text-[25px]">
+                  {FINAL_QUESTION_CONTENT.paragraphs[0]}
+                </p>
+                <p className="font-display mt-3 text-[20px] italic font-normal leading-[1.46] tracking-[0.005em] text-[#432c1d] sm:mt-3.5 sm:text-[22px] sm:leading-[1.42] lg:text-[24px]">
+                  {FINAL_QUESTION_CONTENT.paragraphs[1]}
+                </p>
+              </div>
 
-              <p className="mx-auto mt-2.5 max-w-[38ch] font-sans text-[13.5px] leading-[1.6] text-[#4e3a2b] sm:mt-3 sm:text-[15px]">
-                {FINAL_QUESTION_CONTENT.supportingLine}
-              </p>
-
-              {/* Three equally styled, equally weighted semantic choices */}
+              {/* LOWER SECTION — Two side-by-side image-led choice cards of equal visual weight */}
               <div
                 role="group"
-                aria-label="Response choices"
-                className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:gap-3"
+                aria-label="Choose your response"
+                className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-6"
               >
-                {FINAL_QUESTION_CONTENT.choices.map((choice) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    data-choice-id={choice.id}
-                    onClick={() => onSelectResponse(choice.id)}
-                    className="can-focus-ring min-h-[46px] w-full cursor-pointer rounded-[3px] border border-[#7c5f47]/45 bg-[#fbf7ef] px-5 py-2.5 text-center font-sans text-[14.5px] font-medium text-[#2c1d13] shadow-[0_1px_3px_rgba(44,29,19,0.06)] transition-colors duration-200 hover:border-[#3d2718] hover:bg-[#f2e6d0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3d2718] active:bg-[#ead9bc] sm:min-h-[50px] sm:py-3 sm:text-[15px]"
-                  >
-                    {choice.label}
-                  </button>
-                ))}
+                {FINAL_QUESTION_CONTENT.choices.map((choice) => {
+                  const isWarm = choice.accent === "warm";
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      data-choice-id={choice.id}
+                      onClick={() => onSelectResponse(choice.id)}
+                      className={`can-focus-ring group flex w-full cursor-pointer flex-col overflow-hidden border p-2 text-center transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 sm:p-2.5 ${
+                        isWarm
+                          ? "border-[#d6b17e]/85 bg-[#fdf8ee]/96 shadow-[0_14px_34px_rgba(92,56,22,0.14)] hover:border-[#b98643] hover:bg-[#fef4e3] hover:shadow-[0_18px_40px_rgba(116,70,24,0.20)]"
+                          : "border-[#d4c6b6]/85 bg-[#faf5ed]/96 shadow-[0_14px_34px_rgba(58,42,28,0.12)] hover:border-[#8e7a67] hover:bg-[#f4ece2] hover:shadow-[0_18px_40px_rgba(68,50,34,0.18)]"
+                      }`}
+                      style={{ borderRadius: "3px" }}
+                    >
+                      {/* Photograph frame — preserves natural photo appearance with careful subject framing */}
+                      <div className="aspect-[3/4] w-full overflow-hidden bg-[#2b1d13] sm:max-h-[340px] lg:max-h-[365px]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={choice.imageSrc}
+                          alt={choice.imageAlt}
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                          style={{ objectPosition: choice.objectPosition }}
+                        />
+                      </div>
+
+                      {/* Dedicated cream caption zone beneath photo (never overlaps photograph) */}
+                      <div className="flex flex-1 flex-col items-center justify-center px-1 pt-2.5 pb-1.5 sm:px-2.5 sm:pt-3 sm:pb-2">
+                        <span
+                          className={`font-sans text-[13px] font-medium leading-[1.4] sm:text-[14.5px] sm:leading-[1.4] ${
+                            isWarm ? "text-[#3a2214]" : "text-[#3d2d22]"
+                          }`}
+                        >
+                          {choice.fullText}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`mt-2 h-[1px] w-7 transition-all duration-300 group-hover:w-12 ${
+                            isWarm ? "bg-[#c89652]/75" : "bg-[#9e8c7a]/65"
+                          }`}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -176,7 +194,12 @@ export function FinalQuestionOverlay({
             <section
               aria-live="polite"
               aria-label="Response message"
-              className="py-2"
+              className="mx-auto max-w-[440px] border border-[#e1ceb3]/85 px-6 py-8 text-center shadow-[0_22px_58px_rgba(44,27,13,0.18)] sm:max-w-[500px] sm:px-10 sm:py-10"
+              style={{
+                borderRadius: "3px",
+                background:
+                  "linear-gradient(164deg, rgba(253, 249, 241, 0.96) 0%, rgba(246, 236, 220, 0.95) 100%)",
+              }}
             >
               {/* Restrained warm botanical flourish solely for the joyful affirmative answer */}
               {responseContent.id === "yes" && (
@@ -197,23 +220,9 @@ export function FinalQuestionOverlay({
                 </div>
               )}
 
-              <p className="font-display text-[23px] italic leading-[1.45] text-[#2e1e13] sm:text-[26px]">
+              <p className="font-display text-[23px] italic leading-[1.48] text-[#2f1e13] sm:text-[27px]">
                 {responseContent.message}
               </p>
-
-              {/* Optional configurable contact link ONLY for "talk" if owner later sets a real href */}
-              {responseContent.id === "talk" &&
-                responseContent.optionalLink &&
-                responseContent.optionalLink.href && (
-                  <div className="mt-6">
-                    <a
-                      href={responseContent.optionalLink.href}
-                      className="can-focus-ring inline-flex min-h-[48px] items-center justify-center rounded-[3px] border border-[#3d2718] bg-[#3d2718] px-6 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.22em] text-[#faf4e8] transition-colors hover:bg-[#2a1a10]"
-                    >
-                      {responseContent.optionalLink.label}
-                    </a>
-                  </div>
-                )}
             </section>
           )}
         </div>
